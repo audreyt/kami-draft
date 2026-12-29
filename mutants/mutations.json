@@ -1,0 +1,437 @@
+{
+  "format": "kami-draft-mutants-v1",
+  "mutations": [
+    {
+      "name": "a matching private BisonFold revision passes",
+      "file": "kernel/distribution.bend",
+      "find": "String.eq(job_revision, \"4d2a73ca8369c6a209918fe82a27b9d1861bd5c4\")",
+      "replace": "True{}"
+    },
+    {
+      "name": "the example receipt can name a different revision",
+      "file": "kernel/distribution.bend",
+      "find": "String.eq(job_revision, receipt_revision)",
+      "replace": "True{}"
+    },
+    {
+      "name": "a license without attribution passes",
+      "file": "kernel/distribution.bend",
+      "find": "Bool.and(attributed,",
+      "replace": "Bool.and(True{},"
+    },
+    {
+      "name": "attribution alone replaces the Apache license",
+      "file": "kernel/distribution.bend",
+      "find": "String.eq(digest, \"cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30\")",
+      "replace": "True{}"
+    },
+    {
+      "name": "render appends its own footer",
+      "file": "kernel/document.bend",
+      "find": "    case Nil{}:\n      Some{\"\"}\n    case r <> rest:\n      glue(resolve(s, r), render(s, rest))",
+      "replace": "    case Nil{}:\n      Some{\"\\n(sent by AI)\"}\n    case r <> rest:\n      glue(resolve(s, r), render(s, rest))"
+    },
+    {
+      "name": "an unresolved reference is skipped",
+      "file": "kernel/document.bend",
+      "find": "      glue_right(x, b)\n    case None{}:\n      None{}",
+      "replace": "      glue_right(x, b)\n    case None{}:\n      b"
+    },
+    {
+      "name": "model text is edited on the way out",
+      "file": "kernel/document.bend",
+      "find": "def said_text(c: T.Call) -> String:\n  String.trim(output(c))",
+      "replace": "def said_text(c: T.Call) -> String:\n  String.trim(output(c)) ++ \" \""
+    },
+    {
+      "name": "the steps table names only the writer",
+      "file": "kernel/document.bend",
+      "find": "[Fixed{L.Cell{}}, CardName{role_of(purpose(c))}, Fixed{L.Cell{}}, CallIn{i}",
+      "replace": "[Fixed{L.Cell{}}, CardName{T.Writer{}}, Fixed{L.Cell{}}, CallIn{i}"
+    },
+    {
+      "name": "the statement forgets the judge",
+      "file": "kernel/document.bend",
+      "find": "both_names(has_role(calls, T.Writer{}), has_role(calls, T.Judge{}))",
+      "replace": "both_names(has_role(calls, T.Writer{}), False{})"
+    },
+    {
+      "name": "the standard quotes both review states",
+      "file": "kernel/standard.bend",
+      "find": "String.join(select_lines(String.lines(N.unix(text)), contrary(reviewed)), \"\\n\")",
+      "replace": "text"
+    },
+    {
+      "name": "a sealed disclosure still quotes no review",
+      "file": "kernel/document.bend",
+      "find": "source_quote(List.get(&2, T.Source, sources(s), i), reviewed(s))",
+      "replace": "source_quote(List.get(&2, T.Source, sources(s), i), False{})"
+    },
+    {
+      "name": "an unsealed disclosure quotes approval",
+      "file": "kernel/document.bend",
+      "find": "source_quote(List.get(&2, T.Source, sources(s), i), reviewed(s))",
+      "replace": "source_quote(List.get(&2, T.Source, sources(s), i), True{})"
+    },
+    {
+      "name": "unsealed text claims a review",
+      "file": "kernel/document.bend",
+      "find": "def review_code(sealed: Bool) -> L.Label:\n  match sealed:\n    case True{}:\n      L.CodeR{}\n    case False{}:\n      L.CodeNr{}",
+      "replace": "def review_code(sealed: Bool) -> L.Label:\n  match sealed:\n    case True{}:\n      L.CodeR{}\n    case False{}:\n      L.CodeR{}"
+    },
+    {
+      "name": "a rehearsal goes unmarked",
+      "file": "kernel/document.bend",
+      "find": "    case True{}:\n      [Fixed{L.Rehearsal{}}, Fixed{L.NewLine{}}, Fixed{L.NewLine{}}]",
+      "replace": "    case True{}:\n      Nil{}"
+    },
+    {
+      "name": "a fixed string is left out of the printed table",
+      "file": "kernel/labels.bend",
+      "find": "Rejected{}, ServedAs{}]",
+      "replace": "Rejected{}]"
+    },
+    {
+      "name": "quoted lines lose their mark",
+      "file": "kernel/lines.bend",
+      "find": "(L.text(L.QuoteMark{}) ++ line) <> prefixed(rest)",
+      "replace": "line <> prefixed(rest)"
+    },
+    {
+      "name": "a real run proceeds inside an agent session",
+      "file": "kernel/gate.bend",
+      "find": "case True{} _ Agent{}:\n      AgentSession{}",
+      "replace": "case True{} _ Agent{}:\n      Allow{}"
+    },
+    {
+      "name": "the gate forgets Codex",
+      "file": "kernel/gate.bend",
+      "find": "\"CODEX_THREAD_ID\", ",
+      "replace": ""
+    },
+    {
+      "name": "agents above the process are ignored",
+      "file": "kernel/gate.bend",
+      "find": "Bool.or(any_agent_variable(names), any_agent_command(commands))",
+      "replace": "any_agent_variable(names)"
+    },
+    {
+      "name": "a probe that reached outside passes",
+      "file": "kernel/gate.bend",
+      "find": "T.Sandbox{Nat.is_eq(outside, 1n),",
+      "replace": "T.Sandbox{True{},"
+    },
+    {
+      "name": "a busy port is used",
+      "file": "kernel/gate.bend",
+      "find": "def may_start(busy: Bool) -> Bool:\n  Bool.not(busy)",
+      "replace": "def may_start(busy: Bool) -> Bool:\n  True{}"
+    },
+    {
+      "name": "a path with a quote reaches the sandbox profile",
+      "file": "kernel/gate.bend",
+      "find": "profile_from(Bool.and(quote_free(self), quote_free(out)), self, out, ports)",
+      "replace": "profile_from(True{}, self, out, ports)"
+    },
+    {
+      "name": "drafts stay in the conversation",
+      "file": "kernel/thread.bend",
+      "find": "    case True{}:\n      rest\n    case False{}:\n      m <> rest",
+      "replace": "    case True{}:\n      m <> rest\n    case False{}:\n      m <> rest"
+    },
+    {
+      "name": "draft labels are ignored",
+      "file": "kernel/thread.bend",
+      "find": "Bool.or(G.member(labels, \"DRAFT\"), String.starts_with(id, \"draft\"))",
+      "replace": "String.starts_with(id, \"draft\")"
+    },
+    {
+      "name": "draft ids are ignored",
+      "file": "kernel/thread.bend",
+      "find": "Bool.or(G.member(labels, \"DRAFT\"), String.starts_with(id, \"draft\"))",
+      "replace": "Bool.or(G.member(labels, \"DRAFT\"), False{})"
+    },
+    {
+      "name": "the mail reaches the instruction",
+      "file": "kernel/prompts.bend",
+      "find": "def reply_prompt(language: String, author: String, choices: List<&2, T.Choice>, thread: String) -> Prompt:\n  Prompt{reply_system(language, author), reply_user(choices, thread)}",
+      "replace": "def reply_prompt(language: String, author: String, choices: List<&2, T.Choice>, +thread: String) -> Prompt:\n  Prompt{reply_system(language, author ++ thread), reply_user(choices, thread)}"
+    },
+    {
+      "name": "reasoning is read as the answer",
+      "file": "kernel/answers.bend",
+      "find": "\"message\"), \"content\")",
+      "replace": "\"message\"), \"reasoning_content\")"
+    },
+    {
+      "name": "a short HTTP body is accepted",
+      "file": "kernel/http.bend",
+      "find": "  match ok:\n    case True{}:\n      Some{List.take(&2, U32, bytes, want)}\n    case False{}:\n      None{}",
+      "replace": "  match ok:\n    case True{}:\n      Some{List.take(&2, U32, bytes, want)}\n    case False{}:\n      Some{bytes}"
+    },
+    {
+      "name": "a truncated chunked body is accepted",
+      "file": "kernel/http.bend",
+      "find": "      Some{List.reverse(&2, U32, out)}\n    case _:\n      None{}",
+      "replace": "      Some{List.reverse(&2, U32, out)}\n    case _:\n      Some{Nil{}}"
+    },
+    {
+      "name": "an unknown job key is accepted",
+      "file": "kernel/jget.bend",
+      "find": "      Bool.and(member(allowed, k), keys_in(more, allowed))",
+      "replace": "      keys_in(more, allowed)"
+    },
+    {
+      "name": "a cut-off answer is accepted",
+      "file": "kernel/answers.bend",
+      "find": "Bool.and(complete(finish), ",
+      "replace": "Bool.and(True{}, "
+    },
+    {
+      "name": "a bold-only body reaches the prompt with its tags",
+      "file": "kernel/html.bend",
+      "find": "\"<b>\", \"<b \", ",
+      "replace": ""
+    },
+    {
+      "name": "markup reaches the model",
+      "file": "kernel/thread.bend",
+      "find": "H.visible(body)",
+      "replace": "body"
+    },
+    {
+      "name": "entities stay encoded",
+      "file": "kernel/html.bend",
+      "find": "decoded(walk(others(parts), Piece{\"\", first(parts)}))",
+      "replace": "walk(others(parts), Piece{\"\", first(parts)})"
+    },
+    {
+      "name": "plain text is read as markup",
+      "file": "kernel/html.bend",
+      "find": "visible_when(is_html(body), body)",
+      "replace": "visible_when(True{}, body)"
+    },
+    {
+      "name": "quoted history is dropped",
+      "file": "kernel/html.bend",
+      "find": "[\"head\", \"style\", \"script\"]",
+      "replace": "[\"head\", \"style\", \"script\", \"blockquote\"]"
+    },
+    {
+      "name": "unseen elements are shown",
+      "file": "kernel/html.bend",
+      "find": "[\"head\", \"style\", \"script\"]",
+      "replace": "[\"nothing\"]"
+    },
+    {
+      "name": "a reference reads another field",
+      "file": "kernel/document.bend",
+      "find": "case ByLanguage{}:\n      Some{language(s)}",
+      "replace": "case ByLanguage{}:\n      Some{author(s)}"
+    },
+    {
+      "name": "an answer from another model is used",
+      "file": "kernel/answers.bend",
+      "find": "Bool.and(String.eq(served_by, api), fits(",
+      "replace": "Bool.and(True{}, fits("
+    },
+    {
+      "name": "a judgement from another model is used",
+      "file": "kernel/answers.bend",
+      "find": "from_model(String.eq(served(x), api), x, count)",
+      "replace": "from_model(True{}, x, count)"
+    },
+    {
+      "name": "another model passes under a listed name",
+      "file": "kernel/document.bend",
+      "find": "Bool.and(Bool.or(Bool.not(accepted(c)), String.eq(served_by(c), card_api(card))), ",
+      "replace": "Bool.and(True{}, "
+    },
+    {
+      "name": "the model line drops the served id",
+      "file": "kernel/document.bend",
+      "find": "Fixed{L.ServedAs{}}, CardApi{role}, Fixed{L.Comma{}}, ",
+      "replace": ""
+    },
+    {
+      "name": "an unknown caller is a plain terminal",
+      "file": "kernel/gate.bend",
+      "find": "case True{} _ Unclear{}:\n      UnknownCaller{}",
+      "replace": "case True{} _ Unclear{}:\n      Allow{}"
+    },
+    {
+      "name": "a broken chain reads as complete",
+      "file": "kernel/gate.bend",
+      "find": "case None{}:\n      None{}\n    case Some{Proc{_, parent, command}}:",
+      "replace": "case None{}:\n      Some{Nil{}}\n    case Some{Proc{_, parent, command}}:"
+    },
+    {
+      "name": "a chain over the limit reads as complete",
+      "file": "kernel/gate.bend",
+      "find": "case 0n:\n      None{}\n    case 1n+more:\n      climbed",
+      "replace": "case 0n:\n      Some{Nil{}}\n    case 1n+more:\n      climbed"
+    },
+    {
+      "name": "a step outside the sandbox runs",
+      "file": "kernel/gate.bend",
+      "find": "Bool.and(Nat.is_eq(outside, 1n), Bool.or(made_up, Bool.not(marked)))",
+      "replace": "Bool.or(made_up, Bool.not(marked))"
+    },
+    {
+      "name": "the server is whatever the job names",
+      "file": "kernel/gate.bend",
+      "find": "<> \"10\" <> binary <> args",
+      "replace": "<> \"10\" <> args"
+    },
+    {
+      "name": "a path in a server argument passes",
+      "file": "kernel/gate.bend",
+      "find": "Bool.and(names_weights(args), no_path(args))",
+      "replace": "names_weights(args)"
+    },
+    {
+      "name": "a server without the hashed weights passes",
+      "file": "kernel/gate.bend",
+      "find": "Bool.and(names_weights(args), no_path(args))",
+      "replace": "no_path(args)"
+    },
+    {
+      "name": "the server sandbox allows the network",
+      "file": "kernel/gate.bend",
+      "find": "\\n(deny network*)\\n",
+      "replace": "\\n(allow network*)\\n"
+    },
+    {
+      "name": "the server sandbox allows outgoing connections",
+      "file": "kernel/gate.bend",
+      "find": "\\n(deny network*)\\n",
+      "replace": "\\n(deny network*)\\n(allow network-outbound)\\n"
+    },
+    {
+      "name": "a server that reached outside is fenced",
+      "file": "kernel/gate.bend",
+      "find": "Bool.and(outside, other)",
+      "replace": "other"
+    },
+    {
+      "name": "process 0 can be stopped",
+      "file": "kernel/gate.bend",
+      "find": "Nat.is_ge(Maybe.default(&2, Nat, Nat.read(text), 0n), 2n)",
+      "replace": "Nat.is_ge(Maybe.default(&2, Nat, Nat.read(text), 0n), 0n)"
+    },
+    {
+      "name": "a stranger on the port counts as ours",
+      "file": "kernel/gate.bend",
+      "find": "      all_descend(list, listeners, root)\n",
+      "replace": "      True{}\n"
+    },
+    {
+      "name": "a port nobody holds counts as ours",
+      "file": "kernel/gate.bend",
+      "find": "case Nil{}:\n      False{}\n    case _:\n      all_descend",
+      "replace": "case Nil{}:\n      True{}\n    case _:\n      all_descend"
+    },
+    {
+      "name": "a stranger is stopped too",
+      "file": "kernel/gate.bend",
+      "find": "keep_pid(descends(all, 32n, proc_pid(p), root), ",
+      "replace": "keep_pid(True{}, "
+    },
+    {
+      "name": "the thread is taken as a source",
+      "file": "kernel/gate.bend",
+      "find": "    case 0n:\n      False{}\n    case 1n:",
+      "replace": "    case 0n:\n      True{}\n    case 1n:"
+    },
+    {
+      "name": "a different file is refused as the thread",
+      "file": "kernel/gate.bend",
+      "find": "    case 1n:\n      True{}\n    case _:",
+      "replace": "    case 1n:\n      False{}\n    case _:"
+    },
+    {
+      "name": "a failed file comparison lets the source through",
+      "file": "kernel/gate.bend",
+      "find": "    case 1n:\n      True{}\n    case _:\n      False{}",
+      "replace": "    case 1n:\n      True{}\n    case _:\n      True{}"
+    },
+    {
+      "name": "a draft flag of the wrong type is false",
+      "file": "kernel/jget.bend",
+      "find": "    case Some{_}:\n      None{}\n\ndef one_text",
+      "replace": "    case Some{_}:\n      Some{False{}}\n\ndef one_text"
+    },
+    {
+      "name": "labels of the wrong type are none",
+      "file": "kernel/jget.bend",
+      "find": "      texts_of(list(m))",
+      "replace": "      Some{Nil{}}"
+    },
+    {
+      "name": "an id of the wrong type is empty",
+      "file": "kernel/jget.bend",
+      "find": "    case Some{_}:\n      None{}\n\ndef optional_flag",
+      "replace": "    case Some{_}:\n      Some{\"\"}\n\ndef optional_flag"
+    },
+    {
+      "name": "quoted material keeps its markers",
+      "file": "kernel/prompts.bend",
+      "find": "spaced(body) ++",
+      "replace": "body ++"
+    },
+    {
+      "name": "a carriage return stays in a quote",
+      "file": "kernel/lines.bend",
+      "find": "String.trim(unix(text))",
+      "replace": "String.trim(text)"
+    },
+    {
+      "name": "a repeated heading is accepted",
+      "file": "kernel/job.bend",
+      "find": "Nat.is_eq(headings_named(lines, wanted, False{}), 1n)",
+      "replace": "True{}"
+    },
+    {
+      "name": "the job takes any server argument",
+      "file": "kernel/job.bend",
+      "find": "server_only(K.server_args_ok(server), server, at)",
+      "replace": "server_only(True{}, server, at)"
+    },
+    {
+      "name": "an uppercase tag is kept as text",
+      "file": "kernel/html.bend",
+      "find": "String.to_lower(String.trim(body))",
+      "replace": "String.trim(body)"
+    },
+    {
+      "name": "receipt probabilities are read as unrestricted natural numbers",
+      "file": "kernel/receipt.bend",
+      "find": "  match x:\n    case J.JNumber{digits}:\n      Prob.stored(digits)\n    case _:\n      None{}",
+      "replace": "  G.nat(Some{x})"
+    },
+    {
+      "name": "a valid receipt probability of one is refused",
+      "file": "kernel/probability.bend",
+      "find": "Nat.is_le(n, 1000000n)",
+      "replace": "Nat.is_lt(n, 1000000n)"
+    },
+    {
+      "name": "a probability above one is read",
+      "file": "kernel/answers.bend",
+      "find": "Bool.pick(Maybe<&2, Nat>, all_zeros(fraction), Some{1000000n}, None{})",
+      "replace": "Some{1000000n}"
+    },
+    {
+      "name": "an exponent is ignored",
+      "file": "kernel/answers.bend",
+      "find": "mantissa(String.split(number, '.'), shift_of(exponent))",
+      "replace": "mantissa(String.split(number, '.'), Some{Up{0n}})"
+    },
+    {
+      "name": "a reply missing its end is whole",
+      "file": "kernel/http.bend",
+      "find": "    case 0n:\n      LastCR{out}",
+      "replace": "    case 0n:\n      Finished{out}"
+    }
+  ]
+}

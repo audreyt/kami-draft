@@ -1,0 +1,10 @@
+{
+  "format": "b2r-mutations-v1",
+  "mutations": [
+    { "name": "a reference to nothing is skipped", "find": "    case None{}:\n      None{}\n\n# The only way the program makes output text.", "replace": "    case None{}:\n      b\n\n# The only way the program makes output text.", "expect": { "law": "a_reference_to_nothing_writes_nothing" } },
+    { "name": "the language is made up", "find": "    case ByLanguage{}:\n      Some{language(s)}", "replace": "    case ByLanguage{}:\n      Some{\"Esperanto\"}", "expect": { "law": "the_language_is_the_authors_input" } },
+    { "name": "the served model is not compared", "find": "Bool.or(Bool.not(accepted(c)), String.eq(served_by(c), card_api(card)))", "replace": "True{}", "expect": { "law": "an_answer_from_another_model_fails" } },
+    { "name": "the judge is not in the statement", "find": "both_names(has_role(calls, T.Writer{}), has_role(calls, T.Judge{}))", "replace": "both_names(has_role(calls, T.Writer{}), False{})", "expect": { "law": "the_statement_names_both_models" } },
+    { "name": "the text is not searched for the names", "find": "Bool.and(String.contains(text, card_name(card)), String.contains(text, card_api(card)))", "replace": "True{}", "expect": { "law": "a_text_without_the_judge_fails" } }
+  ]
+}

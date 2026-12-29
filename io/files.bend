@@ -1,0 +1,115 @@
+# Files and programs. Nothing here decides anything; failures end the program
+# with a message that names a path or a program, never a text from a file.
+
+import Base
+import ../kernel/gate.bend as K
+
+def Ran() -> Type:
+  U32 & (String & String)
+
+def read_done(got: File & Result<&1, &1, U32 & String, String>) -> IO(String):
+  match got:
+    case (file, r):
+      do IO<String>:
+        File.close(file)
+        text : String <- IO.pass(String, r)
+        return text
+
+def read_opened(r: Result<&1, &1, U32 & String, File>, path: String) -> IO(String):
+  match r:
+    case Fail{_}:
+      IO.die(String, 1, "cannot open " ++ path)
+    case Done{file}:
+      do IO<String>:
+        got : File & Result<&1, &1, U32 & String, String> <- File.read(file, 100000000)
+        read_done(got)
+
+def read(+path: String) -> IO(String):
+  do IO<String>:
+    r : Result<&1, &1, U32 & String, File> <- File.open(path, "r")
+    read_opened(r, path)
+
+def write_done(got: File & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
+  match got:
+    case (file, r):
+      do IO<Unit>:
+        File.close(file)
+        IO.pass(Unit, r)
+
+def write_opened(r: Result<&1, &1, U32 & String, File>, path: String, text: String) -> IO(Unit):
+  match r:
+    case Fail{_}:
+      IO.die(Unit, 1, "cannot write " ++ path)
+    case Done{file}:
+      do IO<Unit>:
+        got : File & Result<&1, &1, U32 & String, Unit> <- File.write(file, text)
+        write_done(got)
+
+def write(+path: String, text: String) -> IO(Unit):
+  do IO<Unit>:
+    r : Result<&1, &1, U32 & String, File> <- File.open(path, "w")
+    write_opened(r, path, text)
+
+def ran(r: Result<&1, &1, U32 & String, U32 & (String & String)>, program: String) -> IO(Ran()):
+  match r:
+    case Fail{(_, message)}:
+      IO.die(Ran(), 1, "cannot run " ++ program ++ ": " ++ message)
+    case Done{out}:
+      IO.pure(Ran(), out)
+
+# A program with literal arguments, no shell, up to a day.
+def run(+program: String, args: List<String>) -> IO(Ran()):
+  do IO<Ran()>:
+    r : Result<&1, &1, U32 & String, U32 & (String & String)> <- Process.run(program, args, "", 20000000, 86400000)
+    ran(r, program)
+
+def status(r: Ran()) -> U32:
+  match r:
+    case (code, _):
+      code
+
+def distinct_source(thread: String, source: String) -> IO(Bool):
+  do IO<Bool>:
+    result : Ran() <- run("/bin/test", [thread, "-ef", source])
+    return K.source_allowed(U32.to_nat(status(result)))
+
+def stdout(r: Ran()) -> String:
+  match r:
+    case (_, (out, _)):
+      out
+
+def checked(ok: Bool, out: String, what: String) -> IO(String):
+  match ok:
+    case True{}:
+      IO.pure(String, out)
+    case False{}:
+      IO.die(String, 1, what ++ " failed")
+
+def output_of(r: Ran(), what: String) -> IO(String):
+  match r:
+    case (+code, (out, _)):
+      checked(U32.is_eq(code, 0), out, what)
+
+# The standard output of a program that must succeed.
+def output(+program: String, args: List<String>) -> IO(String):
+  do IO<String>:
+    r : Ran() <- run(program, args)
+    output_of(r, program)
+
+def absolute(path: String) -> IO(String):
+  do IO<String>:
+    out : String <- output("/bin/realpath", [path])
+    return String.trim(out)
+
+def make_directory(path: String) -> IO(Unit):
+  do IO<Unit>:
+    out : String <- output("/bin/mkdir", [path])
+    return Unit{}
+
+# Written beside, then moved over, so a reader never sees half a file. Outside
+# the sandbox only: a sandboxed step may run no other program.
+def replace(+path: String, text: String) -> IO(Unit):
+  do IO<Unit>:
+    write(path ++ ".next", text)
+    out : String <- output("/bin/mv", ["-f", path ++ ".next", path])
+    return Unit{}

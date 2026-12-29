@@ -1,0 +1,105 @@
+{
+  "invented": true,
+  "language": "English",
+  "author": "Ada Marsh",
+  "choices": [
+    {
+      "field": "share_working_draft",
+      "value": "yes"
+    },
+    {
+      "field": "marked_as_draft",
+      "value": "yes"
+    },
+    {
+      "field": "volunteers_may_rework_it",
+      "value": "yes"
+    }
+  ],
+  "thread": "thread.json",
+  "sources": [
+    {
+      "file": "sources/standard.md",
+      "cite": "https://aiattribution.github.io/",
+      "standard": true,
+      "explain": false
+    },
+    {
+      "file": "sources/how-replies-are-made.md",
+      "cite": "sources/how-replies-are-made.md",
+      "section": "## Checked rules",
+      "standard": false,
+      "explain": true
+    }
+  ],
+  "writer": {
+    "name": "Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview)",
+    "repo": "antirez/mistral-5-nano-gguf",
+    "revision": "cd71ee4a9abcc4473ca915fc5acc2e69f90ba2f7",
+    "file": "NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf",
+    "quantisation": "Q8_0/MXFP4",
+    "engine": "DwarfStar (antirez/ds4)",
+    "commit": "f2593ef876c0bdbd4456b4fcf98004f261edec6b",
+    "machine": "workstation",
+    "api_model": "mistral-5-nano",
+    "engine_dir": "/path/to/ds4",
+    "binary": "/path/to/ds4/ds4-server",
+    "binary_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "weights_dir": "/path/to/gguf",
+    "weights_files": [
+      "NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf"
+    ],
+    "weights_sha256": "e48b54426894d4eb86e13927a19609d6bfef94aacf197681c86a90a049e66d6b",
+    "port": 19426,
+    "server": [
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "{port}",
+      "--ctx",
+      "32768",
+      "--ssd-streaming",
+      "--ssd-streaming-cache-experts",
+      "2048",
+      "-m",
+      "{weights}"
+    ]
+  },
+  "judge": {
+    "name": "Bison-1",
+    "repo": "pratikgx/bison-1-MLX-4bit",
+    "revision": "700f4816253e26a75d41c2d2ce3958bd82c7ee18",
+    "file": "model-00001..4-of-00004.safetensors",
+    "quantisation": "4-bit MLX",
+    "engine": "Bison",
+    "commit": "4d2a73ca8369c6a209918fe82a27b9d1861bd5c4",
+    "machine": "workstation",
+    "api_model": "baselabs/bison-1",
+    "engine_dir": "/path/to/bison",
+    "binary": "/path/to/bison/build/bison",
+    "binary_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "weights_dir": "/path/to/bison-1-MLX-4bit",
+    "weights_files": [
+      "model-00001-of-00004.safetensors",
+      "model-00002-of-00004.safetensors",
+      "model-00003-of-00004.safetensors",
+      "model-00004-of-00004.safetensors"
+    ],
+    "weights_sha256": "12083408d2e83fe371ceb739fa317338feb51e72cc7ef132a57265180809080d",
+    "port": 19427,
+    "server": [
+      "--model",
+      "{weights_dir}",
+      "--port",
+      "{port}"
+    ]
+  },
+  "audience": {
+    "readers": 2,
+    "questions": 3
+  },
+  "min_free_percent": {
+    "writer": 25,
+    "judge": 25
+  }
+}

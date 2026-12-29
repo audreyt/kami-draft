@@ -1,0 +1,9 @@
+{
+  "format": "b2r-mutations-v1",
+  "mutations": [
+    { "name": "drafts join the conversation", "find": "    case True{}:\n      rest\n    case False{}:\n      m <> rest", "replace": "    case True{}:\n      m <> rest\n    case False{}:\n      m <> rest", "expect": { "law": "a_labelled_draft_is_left_out" } },
+    { "name": "a draft label is ignored", "find": "G.member(labels, \"DRAFT\")", "replace": "False{}", "expect": { "law": "a_labelled_draft_is_left_out" } },
+    { "name": "a draft id is ignored", "find": "String.starts_with(id, \"draft\")", "replace": "False{}", "expect": { "law": "a_draft_id_is_left_out" } },
+    { "name": "the draft flag is ignored", "find": "Bool.or(draft, Bool.or(", "replace": "Bool.or(False{}, Bool.or(", "expect": { "law": "a_flagged_draft_is_left_out" } }
+  ]
+}

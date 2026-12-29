@@ -1,0 +1,8 @@
+[
+  {"fn":"decode","args":[0],"expected":1},
+  {"fn":"decode","args":[1],"expected":2},
+  {"fn":"decode","args":[999999],"expected":1000000},
+  {"fn":"decode","args":[1000000],"expected":1000001},
+  {"fn":"decode","args":[1000001],"expected":0},
+  {"fn":"decode","args":[1500000],"expected":0}
+]

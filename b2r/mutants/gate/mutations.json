@@ -1,0 +1,12 @@
+{
+  "format": "b2r-mutations-v1",
+  "mutations": [
+    { "name": "a thread alias is allowed", "find": "    case 0n:\n      False{}\n    case 1n:", "replace": "    case 0n:\n      True{}\n    case 1n:", "expect": { "law": "a_thread_alias_is_refused" } },
+    { "name": "all sources are refused", "find": "    case 1n:\n      True{}\n    case _:", "replace": "    case 1n:\n      False{}\n    case _:", "expect": { "law": "a_distinct_source_is_allowed" } },
+    { "name": "a session variable is not seen", "find": "\"CLAUDECODE\", ", "replace": "", "expect": { "law": "a_marked_session_is_an_agent" } },
+    { "name": "an unclear caller counts as plain", "find": "    case True{} _ Unclear{}:\n      UnknownCaller{}", "replace": "    case True{} _ Unclear{}:\n      Allow{}", "expect": { "law": "an_unclear_caller_is_refused" } },
+    { "name": "any output is a process number", "find": "pid_if(Bool.and(N.all_digits(text), Nat.is_ge(Maybe.default(&2, Nat, Nat.read(text), 0n), 2n)), text)", "replace": "pid_if(True{}, text)", "expect": { "law": "minus_one_is_never_stopped" } },
+    { "name": "a listener outside our tree counts as ours", "find": "Bool.and(descends(list, 32n, l, root), all_descend(list, more, root))", "replace": "all_descend(list, more, root)", "expect": { "law": "a_strangers_listener_is_not_ours" } },
+    { "name": "every process is in our tree", "find": "keep_pid(descends(all, 32n, proc_pid(p), root),", "replace": "keep_pid(True{},", "expect": { "law": "only_our_tree_is_stopped" } }
+  ]
+}

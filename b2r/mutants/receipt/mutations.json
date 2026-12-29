@@ -1,0 +1,7 @@
+{
+  "format": "b2r-mutations-v1",
+  "mutations": [
+    { "name": "a receipt accepts unbounded answers", "find": "    checked(n)", "replace": "    Some{n}", "expect": { "law": "one_extra_millionth_is_refused" } },
+    { "name": "a receipt refuses exactly one", "find": "Nat.is_le(n, 1000000n)", "replace": "Nat.is_lt(n, 1000000n)", "expect": { "law": "a_million_is_one" } }
+  ]
+}

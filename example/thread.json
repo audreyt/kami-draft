@@ -1,0 +1,44 @@
+{
+  "messages": [
+    {
+      "message_id": "m1",
+      "from": "Bo Lindqvist <bo@example.org>",
+      "sent_at": "2027-03-02T09:14:00Z",
+      "subject": "Repair café charter",
+      "labels": [
+        "INBOX"
+      ],
+      "body": "Hi Ada,\n\nThe charter draft for the repair café reads well. May I send it to the volunteers who started the café? Some of them will ask how AI was used in your reply, so please include an AI attribution disclosure.\n\nBo"
+    },
+    {
+      "message_id": "m2",
+      "from": "Ada Marsh <ada@example.org>",
+      "sent_at": "2027-03-02T17:40:00Z",
+      "subject": "Re: Repair café charter",
+      "labels": [
+        "SENT"
+      ],
+      "body": "Thanks Bo. Give me until tomorrow."
+    },
+    {
+      "message_id": "m3",
+      "from": "Bo Lindqvist <bo@example.org>",
+      "sent_at": "2027-03-03T08:05:00Z",
+      "subject": "Re: Repair café charter",
+      "labels": [
+        "INBOX"
+      ],
+      "body": "No rush. One more thing: are the volunteers free to rewrite parts of it?\n\nBo"
+    },
+    {
+      "message_id": "draft-m4",
+      "from": "Ada Marsh <ada@example.org>",
+      "sent_at": "",
+      "subject": "Re: Repair café charter",
+      "labels": [
+        "DRAFT"
+      ],
+      "body": "Unfinished draft. This sentence must stay out of model requests."
+    }
+  ]
+}
