@@ -21,31 +21,13 @@ def first_of(m: Maybe<&2, List<&2, J.Json>>) -> Maybe<&2, J.Json>:
     case _:
       None{}
 
-def chat_from(content: Maybe<&2, String>, +x: J.Json) -> Maybe<&2, Chat>:
-  match content:
-    case None{}:
-      None{}
-    case Some{c}:
-      Some{Chat{c, text_or_empty(G.text(G.get(x, "model"))), nat_or_zero(G.nat(G.at(G.get(x, "usage"), "prompt_tokens"))), nat_or_zero(G.nat(G.at(G.get(x, "usage"), "completion_tokens"))), text_or_empty(G.text(G.at(first_of(G.list(G.get(x, "choices"))), "finish_reason")))}}
-
-# The first choice's final text. Reasoning ("reasoning_content") is never read.
-def chat(+x: J.Json) -> Maybe<&2, Chat>:
-  chat_from(G.text(G.at(G.at(first_of(G.list(G.get(x, "choices"))), "message"), "content")), x)
-
-def chat_parsed(m: Maybe<&2, J.Json>) -> Maybe<&2, Chat>:
-  match m:
+def or_else(-A: Data, first: Maybe<&2, A>, second: Maybe<&2, A>) -> Maybe<&2, A>:
+  match first:
     case Some{x}:
-      chat(x)
+      Some{x}
     case None{}:
-      None{}
+      second
 
-def chat_of(body: String) -> Maybe<&2, Chat>:
-  chat_parsed(J.parse(body))
-
-# ---------------------------------------------------------------------------
-# Probabilities from 0 to 1, in millionths rounded down: "0.873" is 873000,
-# "1.2e-05" is 12. Anything else, and anything above 1, is refused.
-# ---------------------------------------------------------------------------
 def digits_only(s: String) -> Bool:
   match s:
     case SNil{}:
@@ -110,6 +92,87 @@ def all_zeros(s: String) -> Bool:
     case SCon{c, rest}:
       Bool.and(Char.is_eq(c, '0'), all_zeros(rest))
 
+def digits_in(+s: String) -> Bool:
+  Bool.and(Bool.not(String.is_empty(s)), digits_only(s))
+
+def int_from_parts(+whole: String, fraction: String) -> Maybe<&2, Nat>:
+  Bool.pick(Maybe<&2, Nat>, all_zeros(fraction), read_digits(whole), None{})
+
+def int_pointed(ok: Bool, +digits: String, +point: Nat) -> Maybe<&2, Nat>:
+  match ok:
+    case False{}:
+      None{}
+    case True{}:
+      +padded = digits ++ zeros(point)
+      int_from_parts(String.take(padded, point), String.drop(padded, point))
+
+def int_shifted(+whole: String, +fraction: String, ok: Bool, shift: Maybe<&2, Shift>) -> Maybe<&2, Nat>:
+  match shift:
+    case None{}:
+      None{}
+    case Some{Up{+n}}:
+      int_pointed(Bool.and(ok, Nat.is_le(n, 12n)), whole ++ fraction, Nat.add(String.length(whole), n))
+    case Some{Down{n}}:
+      int_pointed(ok, zeros(n) ++ whole ++ fraction, String.length(whole))
+
+def int_decimal(pieces: List<&2, String>, shift: Maybe<&2, Shift>) -> Maybe<&2, Nat>:
+  match pieces:
+    case +whole <> Nil{}:
+      int_shifted(whole, "", digits_in(whole), shift)
+    case +whole <> +fraction <> Nil{}:
+      int_shifted(whole, fraction, Bool.and(digits_in(whole), digits_in(fraction)), shift)
+    case _:
+      None{}
+
+def int_parts(pieces: List<&2, String>) -> Maybe<&2, Nat>:
+  match pieces:
+    case number <> Nil{}:
+      int_decimal(String.split(number, '.'), Some{Up{0n}})
+    case number <> exponent <> Nil{}:
+      int_decimal(String.split(number, '.'), shift_of(exponent))
+    case _:
+      None{}
+
+# Exact non-negative integral JSON numbers: 11, 11.0, 1.1e1 -> Some{11n}; 11.5 -> None.
+def whole_number(number: String) -> Maybe<&2, Nat>:
+  int_parts(String.split(String.to_lower(number), 'e'))
+
+def usage_nat(m: Maybe<&2, J.Json>) -> Maybe<&2, Nat>:
+  match m:
+    case Some{J.JNumber{t}}:
+      whole_number(t)
+    case _:
+      None{}
+
+def chat_from(content: Maybe<&2, String>, +x: J.Json) -> Maybe<&2, Chat>:
+  match content:
+    case None{}:
+      None{}
+    case Some{c}:
+      +u = G.get(x, "usage")
+      Some{Chat{c, text_or_empty(G.text(G.get(x, "model"))),
+        nat_or_zero(or_else(Nat, usage_nat(G.at(u, "prompt_tokens")), usage_nat(G.at(u, "input_tokens")))),
+        nat_or_zero(or_else(Nat, usage_nat(G.at(u, "completion_tokens")), usage_nat(G.at(u, "output_tokens")))),
+        text_or_empty(G.text(G.at(first_of(G.list(G.get(x, "choices"))), "finish_reason")))}}
+
+# The first choice's final text. Reasoning ("reasoning_content") is never read.
+def chat(+x: J.Json) -> Maybe<&2, Chat>:
+  chat_from(G.text(G.at(G.at(first_of(G.list(G.get(x, "choices"))), "message"), "content")), x)
+
+def chat_parsed(m: Maybe<&2, J.Json>) -> Maybe<&2, Chat>:
+  match m:
+    case Some{x}:
+      chat(x)
+    case None{}:
+      None{}
+
+def chat_of(body: String) -> Maybe<&2, Chat>:
+  chat_parsed(J.parse(body))
+
+# ---------------------------------------------------------------------------
+# Probabilities from 0 to 1, in millionths rounded down: "0.873" is 873000,
+# "1.2e-05" is 12. Anything else, and anything above 1, is refused.
+# ---------------------------------------------------------------------------
 # "0…01": the whole part of exactly one.
 def is_one(s: String) -> Bool:
   match s:
@@ -148,9 +211,6 @@ def shifted(+whole: String, +fraction: String, ok: Bool, shift: Maybe<&2, Shift>
       pointed(ok, whole ++ fraction, Nat.add(String.length(whole), n))
     case Some{Down{n}}:
       pointed(ok, zeros(n) ++ whole ++ fraction, String.length(whole))
-
-def digits_in(+s: String) -> Bool:
-  Bool.and(Bool.not(String.is_empty(s)), digits_only(s))
 
 def mantissa(pieces: List<&2, String>, shift: Maybe<&2, Shift>) -> Maybe<&2, Nat>:
   match pieces:
@@ -212,9 +272,18 @@ def judged(+x: J.Json, count: Nat, api: String) -> Maybe<&2, List<&2, Nat>>:
 # ---------------------------------------------------------------------------
 # A model text that may go into the letter or the disclosure.
 # ---------------------------------------------------------------------------
+def has_reasoning_tag(+lower: String) -> Bool:
+  Bool.or(String.contains(lower, "<think"),
+    Bool.or(String.contains(lower, "</think"),
+      Bool.or(String.contains(lower, "<reasoning"),
+        Bool.or(String.contains(lower, "</reasoning"), String.contains(lower, "<redacted_thinking")))))
+
 def acceptable(+content: String) -> Bool:
   +trimmed = String.trim(content)
-  Bool.and(Bool.not(String.is_empty(trimmed)), Bool.and(Bool.not(String.contains(content, "<think")), Bool.and(Bool.not(String.contains(content, "```")), Nat.is_le(String.length(trimmed), 4000n))))
+  +lower = String.to_lower(content)
+  Bool.and(N.has_visible(content),
+    Bool.and(Bool.not(has_reasoning_tag(lower)),
+      Bool.and(Bool.not(String.contains(content, "```")), Nat.is_le(String.length(trimmed), 4000n))))
 
 # Only an answer the model finished by itself; a cut-off one is refused.
 def complete(finish: String) -> Bool:
@@ -228,5 +297,35 @@ def fits(list: Bool, +content: String, finish: String) -> Bool:
 def usable(list: Bool, content: String, finish: String, api: String, served_by: String) -> Bool:
   Bool.and(String.eq(served_by, api), fits(list, content, finish))
 
-def input_tokens(x: J.Json) -> Nat:
-  nat_or_zero(G.nat(G.at(G.get(x, "usage"), "input_tokens")))
+def input_tokens(+x: J.Json) -> Nat:
+  +u = G.get(x, "usage")
+  nat_or_zero(or_else(Nat, usage_nat(G.at(u, "input_tokens")), usage_nat(G.at(u, "prompt_tokens"))))
+
+def output_tokens(+x: J.Json) -> Nat:
+  +u = G.get(x, "usage")
+  nat_or_zero(or_else(Nat, usage_nat(G.at(u, "output_tokens")), usage_nat(G.at(u, "completion_tokens"))))
+
+def any_model_id(items: List<&2, J.Json>, +api: String) -> Bool:
+  match items:
+    case Nil{}:
+      False{}
+    case item <> rest:
+      Bool.or(String.eq(text_or_empty(G.text(G.get(item, "id"))), api), any_model_id(rest, api))
+
+def models_list_has(m: Maybe<&2, List<&2, J.Json>>, api: String) -> Bool:
+  match m:
+    case Some{items}:
+      any_model_id(items, api)
+    case None{}:
+      False{}
+
+def models_json_has(m: Maybe<&2, J.Json>, api: String) -> Bool:
+  match m:
+    case Some{x}:
+      models_list_has(G.list(G.get(x, "data")), api)
+    case None{}:
+      False{}
+
+# True iff a /v1/models JSON response lists `api` as an exact `data[].id`.
+def models_has(body: String, api: String) -> Bool:
+  models_json_has(J.parse(body), api)

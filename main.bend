@@ -391,7 +391,7 @@ def served_up(m: Maybe<&2, String>, +port: Nat, +pid: String, api: String, log: 
       do IO<String>:
         all : List<&2, K.Proc> <- S.processes()
         ears : List<&2, Nat> <- S.listeners(port)
-        up : Unit <- up_and_ours(Bool.and(String.contains(body, api), K.owned(all, ears, Maybe.default(&2, Nat, Nat.read(pid), 0n))), pid)
+        up : Unit <- up_and_ours(Bool.and(A.models_has(body, api), K.owned(all, ears, Maybe.default(&2, Nat, Nat.read(pid), 0n))), pid)
         return pid
     case None{}:
       do IO<String>:
@@ -605,7 +605,7 @@ def judged_values(m: Maybe<&2, List<&2, Nat>>, +x: J.Json, +store: T.Store, out:
   match m:
     case Some{values}:
       do IO<T.Store>:
-        +next : T.Store = add_call(store, T.Call{T.Judging{i}, True{}, "", values, A.input_tokens(x), 0n, millis, request, A.served(x)})
+        +next : T.Store = add_call(store, T.Call{T.Judging{i}, True{}, "", values, A.input_tokens(x), A.output_tokens(x), millis, request, A.served(x)})
         save(out, next)
         return next
     case None{}:

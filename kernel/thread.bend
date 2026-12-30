@@ -31,24 +31,17 @@ def conversation(messages: List<&2, Message>) -> List<&2, Message>:
     case +m <> rest:
       keep_sent(is_draft(m), m, conversation(rest))
 
-def text_or(m: Maybe<&2, J.Json>, other: String) -> String:
-  match m:
-    case Some{J.JText{t}}:
-      t
-    case _:
-      other
-
-# A message needs a sender and a body. An id, labels or draft flag of the wrong
-# type refuses the thread: a misread one could let a draft through.
-def message_from(unique: Bool, from: Maybe<&2, String>, body: Maybe<&2, String>, id: Maybe<&2, String>, labels: Maybe<&2, List<&2, String>>, draft: Maybe<&2, Bool>, +x: J.Json) -> Maybe<&2, Message>:
-  match unique from body id labels draft:
-    case True{} Some{f} Some{b} Some{i} Some{l} Some{d}:
-      Some{Message{i, f, text_or(G.get(x, "sent_at"), ""), text_or(G.get(x, "subject"), ""), b, l, d}}
-    case _ _ _ _ _ _:
+# A message needs a sender and a body. Any optional field of the wrong
+# type refuses the thread: a misread one could let a draft through or drop metadata.
+def message_from(unique: Bool, from: Maybe<&2, String>, body: Maybe<&2, String>, id: Maybe<&2, String>, sent_at: Maybe<&2, String>, subject: Maybe<&2, String>, labels: Maybe<&2, List<&2, String>>, draft: Maybe<&2, Bool>) -> Maybe<&2, Message>:
+  match unique from body id sent_at subject labels draft:
+    case True{} Some{f} Some{b} Some{i} Some{dt} Some{subj} Some{l} Some{d}:
+      Some{Message{i, f, dt, subj, b, l, d}}
+    case _ _ _ _ _ _ _ _:
       None{}
 
 def message(+x: J.Json) -> Maybe<&2, Message>:
-  message_from(G.unique_object(x), G.text(G.get(x, "from")), G.text(G.get(x, "body")), G.optional_text(G.get(x, "message_id")), G.optional_texts(G.get(x, "labels")), G.optional_flag(G.get(x, "draft")), x)
+  message_from(G.unique_object(x), G.text(G.get(x, "from")), G.text(G.get(x, "body")), G.optional_text(G.get(x, "message_id")), G.optional_text(G.get(x, "sent_at")), G.optional_text(G.get(x, "subject")), G.optional_texts(G.get(x, "labels")), G.optional_flag(G.get(x, "draft")))
 
 def add_message(m: Maybe<&2, Message>, rest: Maybe<&2, List<&2, Message>>) -> Maybe<&2, List<&2, Message>>:
   match m rest:

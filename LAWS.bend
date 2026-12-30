@@ -1437,6 +1437,43 @@ law trailing_spaces_do_not_change_model_size:
 law trimmed_chinese_model_size_matches_visible_length:
   {D.written_size_text("  你好  ") == 2n : Nat}
 
+# ---------------------------------------------------------------------------
+# 12. Answer filtering, usage numbers, /v1/models check, HTML and thread types
+# ---------------------------------------------------------------------------
+law uppercase_think_tag_is_unacceptable:
+  {Bool.and(Bool.not(A.acceptable("<THINK>secret</THINK>Yes.")), Bool.not(A.acceptable("<REASONING>x</REASONING>Yes."))) == True{} : Bool}
+
+law unicode_blank_reply_is_unacceptable:
+  {Bool.and(Bool.not(A.acceptable("\u{00A0}")), Bool.and(Bool.not(A.acceptable("\u{200B}")), Bool.not(A.acceptable("\u{3000}")))) == True{} : Bool}
+
+law chinese_reply_is_acceptable:
+  {A.acceptable("您好，請分享這份草稿。") == True{} : Bool}
+
+law cr_separated_items_are_split:
+  {N.items("Reader one\rReader two") == ["Reader one", "Reader two"] : List<&2, String>}
+
+law integral_float_usage_number_decodes:
+  {A.whole_number("11.0") == Some{11n} : Maybe<&2, Nat>}
+
+law scientific_usage_number_decodes:
+  {A.whole_number("1.1e1") == Some{11n} : Maybe<&2, Nat>}
+
+law fractional_usage_number_is_refused:
+  {A.whole_number("11.5") == None{} : Maybe<&2, Nat>}
+
+law models_list_requires_exact_id:
+  {Bool.and(Bool.not(A.models_has("{\"data\":[{\"id\":\"other\",\"note\":\"mistral-5-nano\"}]}", "mistral-5-nano")), A.models_has("{\"data\":[{\"id\":\"mistral-5-nano\"}]}", "mistral-5-nano")) == True{} : Bool}
+
+law plain_angle_brackets_sharing_tag_prefix_are_not_html:
+  {Bool.and(Bool.not(V.is_html("<divider>Use A &amp; B.</divider>")), Bool.not(V.is_html("<table of contents>\nApprove.\n</table of contents>"))) == True{} : Bool}
+
+law html_with_attributes_and_chinese_text_is_recognized:
+  {V.visible("<div dir=\"ltr\">你好 &amp; 歡迎</div>") == "你好 & 歡迎" : String}
+
+law wrong_typed_sent_at_or_subject_refuses_message:
+  {Bool.and(Maybe.is_none(&2, M.Message, M.message(mail(J.JField{"sent_at", J.JNumber{"1"}, J.JEnd{}}))), Maybe.is_none(&2, M.Message, M.message(mail(J.JField{"subject", J.JTruth{True{}}, J.JEnd{}})))) == True{} : Bool}
+
+
 
 
 

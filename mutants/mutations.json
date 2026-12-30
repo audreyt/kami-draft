@@ -594,6 +594,36 @@
       "file": "kernel/document.bend",
       "find": "def written_size_text(text: String) -> Nat:\n  String.length(String.trim(text))",
       "replace": "def written_size_text(text: String) -> Nat:\n  String.length(text)"
+    },
+    {
+      "name": "uppercase think tag is accepted",
+      "file": "kernel/answers.bend",
+      "find": "Bool.not(has_reasoning_tag(lower))",
+      "replace": "Bool.not(String.contains(content, \"<think\"))"
+    },
+    {
+      "name": "unicode blank reply is accepted",
+      "file": "kernel/answers.bend",
+      "find": "Bool.and(N.has_visible(content),",
+      "replace": "Bool.and(Bool.not(String.is_empty(trimmed)),"
+    },
+    {
+      "name": "models check falls back to substring match",
+      "file": "kernel/answers.bend",
+      "find": "def models_has(body: String, api: String) -> Bool:\n  models_json_has(J.parse(body), api)",
+      "replace": "def models_has(body: String, api: String) -> Bool:\n  String.contains(body, api)"
+    },
+    {
+      "name": "html recognizer matches bare tag prefix without closing check",
+      "file": "kernel/html.bend",
+      "find": "Bool.and(starts_any(lower, openings()), Bool.and(first_tag_ok(lower), has_closing_tag(body)))",
+      "replace": "Bool.and(starts_any(lower, openings()), String.contains(body, \"</\"))"
+    },
+    {
+      "name": "wrong typed sent_at becomes empty string",
+      "file": "kernel/thread.bend",
+      "find": "G.optional_text(G.get(x, \"sent_at\"))",
+      "replace": "Some{\"\"}"
     }
   ]
 }

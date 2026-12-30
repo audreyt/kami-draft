@@ -13,7 +13,95 @@ def entities() -> List<&2, Entity>:
   [Entity{"nbsp;", " "}, Entity{"amp;", "&"}, Entity{"lt;", "<"}, Entity{"gt;", ">"}, Entity{"quot;", "\""}, Entity{"apos;", "'"}, Entity{"#39;", "'"}, Entity{"#34;", "\""}]
 
 def openings() -> List<&2, String>:
-  ["<html", "<div", "<body", "<p>", "<p ", "<b>", "<b ", "<meta", "<!doctype", "<table", "<span"]
+  ["<html>", "<html ", "<div>", "<div ", "<body>", "<body ", "<p>", "<p ", "<b>", "<b ", "<meta ", "<!doctype ", "<table>", "<table ", "<span>", "<span "]
+
+def is_ascii_alnum(+c: U32) -> Bool:
+  Bool.or(Bool.and(U32.is_ge(c, 48), U32.is_le(c, 57)),
+    Bool.or(Bool.and(U32.is_ge(c, 65), U32.is_le(c, 90)),
+      Bool.and(U32.is_ge(c, 97), U32.is_le(c, 122))))
+
+def is_tag_space(+c: U32) -> Bool:
+  Bool.or(U32.is_eq(c, 32), Bool.or(U32.is_eq(c, 9), Bool.or(U32.is_eq(c, 10), U32.is_eq(c, 13))))
+
+type TagScan is Data:
+  TagScan{saw_space: Bool, saw_eq: Bool, closed: Bool}
+
+def tag_scan_step(saw_space: Bool, saw_eq: Bool, closed: Bool, is_gt: Bool, is_sp: Bool, is_eq: Bool) -> TagScan:
+  match closed is_gt is_sp is_eq:
+    case True{} _ _ _:
+      TagScan{saw_space, saw_eq, True{}}
+    case False{} True{} _ _:
+      TagScan{saw_space, saw_eq, True{}}
+    case False{} False{} True{} _:
+      TagScan{True{}, saw_eq, False{}}
+    case False{} False{} False{} True{}:
+      TagScan{saw_space, True{}, False{}}
+    case False{} False{} False{} False{}:
+      TagScan{saw_space, saw_eq, False{}}
+
+def scan_first_tag(s: String, st: TagScan) -> TagScan:
+  match s st:
+    case SNil{} _:
+      st
+    case SCon{Chr{+c}, rest} TagScan{sp, eq, cl}:
+      scan_first_tag(rest, tag_scan_step(sp, eq, cl, U32.is_eq(c, 62), is_tag_space(c), U32.is_eq(c, 61)))
+
+def first_tag_verdict(st: TagScan) -> Bool:
+  match st:
+    case TagScan{saw_space, saw_eq, True{}}:
+      Bool.or(Bool.not(saw_space), saw_eq)
+    case TagScan{_, _, False{}}:
+      False{}
+
+def first_tag_ok(+lower: String) -> Bool:
+  Bool.pick(Bool, String.starts_with(lower, "<!doctype "),
+    String.contains(lower, ">"),
+    first_tag_verdict(scan_first_tag(lower, TagScan{False{}, False{}, False{}})))
+
+type CloseScan is Data:
+  CsIdle{}
+  CsLt{}
+  CsSlash{}
+  CsName{}
+  CsSpace{}
+  CsDone{}
+
+def cs_step(st: CloseScan, +c: U32) -> CloseScan:
+  match st:
+    case CsDone{}:
+      CsDone{}
+    case CsIdle{}:
+      Bool.pick(CloseScan, U32.is_eq(c, 60), CsLt{}, CsIdle{})
+    case CsLt{}:
+      Bool.pick(CloseScan, U32.is_eq(c, 47), CsSlash{}, Bool.pick(CloseScan, U32.is_eq(c, 60), CsLt{}, CsIdle{}))
+    case CsSlash{}:
+      Bool.pick(CloseScan, is_ascii_alnum(c), CsName{}, Bool.pick(CloseScan, U32.is_eq(c, 60), CsLt{}, CsIdle{}))
+    case CsName{}:
+      Bool.pick(CloseScan, U32.is_eq(c, 62), CsDone{},
+        Bool.pick(CloseScan, is_ascii_alnum(c), CsName{},
+          Bool.pick(CloseScan, is_tag_space(c), CsSpace{},
+            Bool.pick(CloseScan, U32.is_eq(c, 60), CsLt{}, CsIdle{}))))
+    case CsSpace{}:
+      Bool.pick(CloseScan, U32.is_eq(c, 62), CsDone{},
+        Bool.pick(CloseScan, is_tag_space(c), CsSpace{},
+          Bool.pick(CloseScan, U32.is_eq(c, 60), CsLt{}, CsIdle{})))
+
+def cs_run(s: String, st: CloseScan) -> CloseScan:
+  match s:
+    case SNil{}:
+      st
+    case SCon{Chr{c}, rest}:
+      cs_run(rest, cs_step(st, c))
+
+def cs_ok(st: CloseScan) -> Bool:
+  match st:
+    case CsDone{}:
+      True{}
+    case _:
+      False{}
+
+def has_closing_tag(body: String) -> Bool:
+  cs_ok(cs_run(body, CsIdle{}))
 
 def unseen() -> List<&2, String>:
   ["head", "style", "script"]
@@ -36,7 +124,8 @@ def one_of(list: List<&2, String>, +name: String) -> Bool:
       Bool.or(String.eq(x, name), one_of(rest, name))
 
 def is_html(+body: String) -> Bool:
-  Bool.and(starts_any(String.to_lower(String.trim(body)), openings()), String.contains(body, "</"))
+  +lower = String.to_lower(String.trim(body))
+  Bool.and(starts_any(lower, openings()), Bool.and(first_tag_ok(lower), has_closing_tag(body)))
 
 def first(parts: List<&2, String>) -> String:
   match parts:

@@ -1327,6 +1327,40 @@ def Law.trailing_spaces_do_not_change_model_size():
 def Law.trimmed_chinese_model_size_matches_visible_length():
   {==}
 
+def Law.uppercase_think_tag_is_unacceptable():
+  {==}
+
+def Law.unicode_blank_reply_is_unacceptable():
+  {==}
+
+def Law.chinese_reply_is_acceptable():
+  {==}
+
+def Law.cr_separated_items_are_split():
+  {==}
+
+def Law.integral_float_usage_number_decodes():
+  {==}
+
+def Law.scientific_usage_number_decodes():
+  {==}
+
+def Law.fractional_usage_number_is_refused():
+  {==}
+
+def Law.models_list_requires_exact_id():
+  {==}
+
+def Law.plain_angle_brackets_sharing_tag_prefix_are_not_html():
+  {==}
+
+def Law.html_with_attributes_and_chinese_text_is_recognized():
+  {==}
+
+def Law.wrong_typed_sent_at_or_subject_refuses_message():
+  {==}
+
+
 
 
 

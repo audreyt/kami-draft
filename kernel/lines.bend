@@ -38,17 +38,6 @@ def keep(empty: Bool, line: String, rest: List<&2, String>) -> List<&2, String>:
     case False{}:
       line <> rest
 
-def cleaned(lines: List<&2, String>) -> List<&2, String>:
-  match lines:
-    case Nil{}:
-      Nil{}
-    case line <> rest:
-      +item = unmarked(String.trim(line))
-      keep(String.is_empty(item), item, cleaned(rest))
-
-def items(text: String) -> List<&2, String>:
-  cleaned(String.lines(text))
-
 def prefixed(lines: List<&2, String>) -> List<&2, String>:
   match lines:
     case Nil{}:
@@ -156,6 +145,17 @@ def unix_go(text: String, st: UnixState) -> String:
 # CRLF, CR, VT, FF, NEL, U+2028 and U+2029 become LF, tail-recursively.
 def unix(text: String) -> String:
   unix_go(text, UnixAt{False{}, ""})
+
+def cleaned(lines: List<&2, String>) -> List<&2, String>:
+  match lines:
+    case Nil{}:
+      Nil{}
+    case line <> rest:
+      +item = unmarked(trim_blank(line))
+      keep(is_blank(item), item, cleaned(rest))
+
+def items(text: String) -> List<&2, String>:
+  cleaned(String.lines(unix(text)))
 
 def single_line_go(text: String, acc: String) -> String:
   match text:
