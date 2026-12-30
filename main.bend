@@ -630,7 +630,7 @@ def judge_heard(reply: Maybe<&2, H.Response>, count: Nat, api: String, +store: T
 def judge_one(reader: String, +questions: List<&2, String>, +i: Nat, store: T.Store, out: String, +port: Nat, api: String, letter: String, disclosure: String) -> IO(T.Store):
   do IO<T.Store>:
     +count : Nat = List.length(&2, String, questions)
-    +request : String = Q.judge(P.judge_state(reader, letter, disclosure), questions)
+    +request : String = Q.judge(P.judge_state(reader, letter, disclosure, questions), questions)
     before : Nat <- IO.now()
     reply : Maybe<&2, H.Response> <- W.exchange(U32.from_nat(port), H.post(port, "/v1/systemone", request), 3600000)
     after : Nat <- IO.now()
@@ -868,9 +868,9 @@ def print_prompts() -> IO(Unit):
     IO.print("readers: " ++ P.readers_system(3n))
     IO.print("questions: " ++ P.questions_system(3n))
     IO.print("explain: " ++ P.explain_system("{language}"))
-    IO.print("judge: " ++ P.judge_instruction("{question}"))
+    IO.print("judge: " ++ P.judge_instruction(0n))
     IO.print("blocks: " ++ J.quote(P.block("NAME", "{quoted material}"), ""))
-    IO.print("mail: From: / Date: / Subject: lines before each quoted body, --- between messages")
+    IO.print("mail: From: / Date: / Subject: lines before each | -prefixed body, --- between messages")
 
 # ---------------------------------------------------------------------------
 # Steps that run inside the sandbox

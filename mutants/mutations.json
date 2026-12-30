@@ -498,6 +498,24 @@
       "file": "kernel/gate.bend",
       "find": "Bool.and(in_txt, String.starts_with(line, \"n/\"))",
       "replace": "String.starts_with(line, \"n/\")"
+    },
+    {
+      "name": "thread header keeps raw newlines",
+      "file": "kernel/thread.bend",
+      "find": "def safe_header(s: String) -> String:\n  N.single_line(s)",
+      "replace": "def safe_header(s: String) -> String:\n  s"
+    },
+    {
+      "name": "thread body omits bar prefix",
+      "file": "kernel/thread.bend",
+      "find": "def safe_body(body: String) -> String:\n  String.join(prefix_bar(String.lines(N.unix(body))), \"\\n\")",
+      "replace": "def safe_body(body: String) -> String:\n  body"
+    },
+    {
+      "name": "judge instruction interpolates writer question",
+      "file": "kernel/requests.bend",
+      "find": "def questions(list: List<&2, String>, +i: Nat) -> List<&2, G.Entry>:\n  match list:\n    case Nil{}:\n      Nil{}\n    case _ <> rest:\n      G.Entry{\"q\" ++ Nat.show(i), question(i)} <> questions(rest, 1n+i)",
+      "replace": "def questions(list: List<&2, String>, +i: Nat) -> List<&2, G.Entry>:\n  match list:\n    case Nil{}:\n      Nil{}\n    case q <> rest:\n      G.Entry{\"q\" ++ Nat.show(i), G.object([G.Entry{\"type\", G.str(\"noul\")}, G.Entry{\"instructions\", G.str(q)}])} <> questions(rest, 1n+i)"
     }
   ]
 }

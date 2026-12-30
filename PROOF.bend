@@ -8,6 +8,7 @@ import ./kernel/thread.bend as M
 import ./kernel/html.bend as V
 import ./kernel/gate.bend as Gate
 import ./kernel/prompts.bend as P
+import ./kernel/requests.bend as Q
 import ./kernel/answers.bend as A
 import ./kernel/http.bend as H
 import ./kernel/jget.bend as G
@@ -1160,5 +1161,43 @@ def Law.lsof_txt_path_ignores_warnings_and_non_txt_entries():
 
 def Law.lsof_txt_path_extracts_txt_with_warnings_spaces_and_chinese():
   {==}
+
+def Law.thread_header_strips_newlines():
+  {==}
+
+def Law.thread_header_strips_unicode_line_separators():
+  {==}
+
+def Law.thread_header_keeps_ordinary_and_chinese_names():
+  {==}
+
+def bar_prefixed_all(lines: List<&2, String>) -> {M.all_bar_prefixed(M.prefix_bar(lines)) == True{} : Bool}:
+  match lines:
+    case Nil{}:
+      {==}
+    case _ <> rest:
+      bar_prefixed_all(rest)
+
+def Law.every_prefixed_body_line_starts_with_bar(lines):
+  bar_prefixed_all(lines)
+
+def Law.thread_body_cannot_emit_raw_separator_on_lf():
+  {==}
+
+def Law.thread_body_cannot_emit_raw_separator_on_cr_or_u2028():
+  {==}
+
+def Law.thread_body_keeps_chinese_text():
+  {==}
+
+def Law.judge_instructions_never_depend_on_question_text(q1, q2, i):
+  {==}
+
+def Law.judge_state_quotes_and_spaces_questions():
+  {==}
+
+def Law.judge_state_keeps_chinese_question():
+  {==}
+
 
 

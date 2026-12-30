@@ -236,7 +236,7 @@ def main() -> IO(Unit):
     n7 : Nat <- same(judged_of(J.parse(judged_json())), "873000,1000000,", "judged decode")
     n8 : Nat <- same(job_of(J.parse(job_json(""))), "ok Ada t.json 2 2", "job decode")
     n9 : Nat <- same(job_of(J.parse(job_json(",\"extra\":1"))), "job: unknown key or not an object in the job", "job unknown key")
-    n10 : Nat <- same(thread_of(J.parse(thread_json())), "2 From: a@example.org\nDate: \nSubject: \n\nfirst\n---\nFrom: b@example.org\nDate: \nSubject: \n\nsecond\n---\n", "drafts excluded")
+    n10 : Nat <- same(thread_of(J.parse(thread_json())), "2 From: a@example.org\nDate: \nSubject: \n\n| first\n---\nFrom: b@example.org\nDate: \nSubject: \n\n| second\n---\n", "drafts excluded")
     n11 : Nat <- same(opt_text(B.section(sections(), "## One")), "## One\n\n```sh\n# not a heading\n```\nkept\n", "section under a heading")
     n12 : Nat <- same(opt_text(B.section(sections(), "## Missing")), "none", "missing heading")
     +store : T.Store = sample()

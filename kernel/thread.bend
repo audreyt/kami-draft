@@ -6,6 +6,7 @@ import Base
 import ../lib/json.bend as J
 import ./jget.bend as G
 import ./html.bend as H
+import ./lines.bend as N
 
 type Message is Data:
   Message{id: String, from: String, date: String, subject: String, body: String, labels: List<&2, String>, draft: Bool}
@@ -87,11 +88,31 @@ def count_drafts(messages: List<&2, Message>) -> Nat:
     case m <> rest:
       Nat.add(Bool.pick(Nat, is_draft(m), 1n, 0n), count_drafts(rest))
 
+def safe_header(s: String) -> String:
+  N.single_line(s)
+
+def prefix_bar(lines: List<&2, String>) -> List<&2, String>:
+  match lines:
+    case Nil{}:
+      Nil{}
+    case line <> rest:
+      ("| " ++ line) <> prefix_bar(rest)
+
+def safe_body(body: String) -> String:
+  String.join(prefix_bar(String.lines(N.unix(body))), "\n")
+
+def all_bar_prefixed(lines: List<&2, String>) -> Bool:
+  match lines:
+    case Nil{}:
+      True{}
+    case line <> rest:
+      Bool.and(String.starts_with(line, "| "), all_bar_prefixed(rest))
+
 # The block of quoted mail that a model reads as data.
 def block(m: Message) -> String:
   match m:
     case Message{_, from, date, subject, body, _, _}:
-      "From: " ++ from ++ "\nDate: " ++ date ++ "\nSubject: " ++ subject ++ "\n\n" ++ H.visible(body) ++ "\n"
+      "From: " ++ safe_header(from) ++ "\nDate: " ++ safe_header(date) ++ "\nSubject: " ++ safe_header(subject) ++ "\n\n" ++ safe_body(H.visible(body)) ++ "\n"
 
 def blocks(messages: List<&2, Message>) -> String:
   match messages:
