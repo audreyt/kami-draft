@@ -61,11 +61,21 @@ def require(ok: Bool, text: String) -> IO(Unit):
 def join(dir: String, +file: String) -> String:
   Bool.pick(String, String.starts_with(file, "/"), file, dir ++ "/" ++ file)
 
-# This program's own path, for the sandboxed steps.
+def self_path_found(m: Maybe<&2, String>) -> IO(String):
+  match m:
+    case Some{path}:
+      IO.pure(String, path)
+    case None{}:
+      stop(String, "cannot determine this program's own path")
+
+# This program's own path, for the sandboxed steps. Never searches PATH.
 def self_path(program: String) -> IO(String):
   do IO<String>:
-    out : String <- F.output("/bin/sh", ["-c", "p=$(command -v \"$0\") && /bin/realpath \"$p\"", program])
-    return String.trim(out)
+    r : F.Ran() <- F.run("/bin/sh", ["-c", "if [ -e \"/proc/$PPID/exe\" ]; then p=$(/bin/realpath \"/proc/$PPID/exe\") && printf 'ftxt\\nn%s\\n' \"$p\"; elif [ -x /usr/sbin/lsof ]; then /usr/sbin/lsof -a -p \"$PPID\" -d txt -Fn; else case \"$0\" in */*) p=$(/bin/realpath \"$0\") && printf 'ftxt\\nn%s\\n' \"$p\" ;; *) exit 1 ;; esac; fi", program])
+    raw : String <- self_path_found(K.lsof_txt_path(String.lines(F.stdout(r))))
+    +resolved : String <- F.absolute(raw)
+    require(K.self_path_ok(resolved), "cannot determine this program's own path")
+    return resolved
 
 # ---------------------------------------------------------------------------
 # Inputs
@@ -194,11 +204,22 @@ def allow(v: K.Verdict) -> IO(Unit):
 def first_word(text: String) -> String:
   Maybe.default(&2, String, List.head(&2, String, K.words(String.trim(text))), "")
 
-def digest(path: String) -> IO(String):
-  do IO<String>:
-    out : String <- F.output("/usr/bin/openssl", ["dgst", "-sha256", "-r", path])
-    return first_word(out)
+def digest_args(m: Maybe<&1, List<String>>, path: String) -> IO(List<String>):
+  match m:
+    case Some{args}:
+      IO.pure(List<String>, args)
+    case None{}:
+      stop(List<String>, "cannot hash unsafe path: " ++ path)
 
+def digest(+path: String) -> IO(String):
+  do IO<String>:
+    args : List<String> <- digest_args(K.openssl_digest_argv(path), path)
+    reg : Bool <- F.is_regular_file(path)
+    require(reg, "cannot hash non-regular file: " ++ path)
+    out : String <- F.output("/usr/bin/openssl", args)
+    +sum : String = first_word(out)
+    require(K.is_sha256(sum), "unexpected sha256 output for " ++ path)
+    return sum
 def listing(+dir: String, files: List<&2, String>) -> IO(String):
   match files:
     case Nil{}:
@@ -747,10 +768,11 @@ def compose(+real: Bool, program: String, job_arg: String, +out_arg: String) -> 
 # ---------------------------------------------------------------------------
 # check, seal, replay and the tables
 # ---------------------------------------------------------------------------
-def readable(path: String) -> IO(Bool):
+def readable(+path: String) -> IO(Bool):
   do IO<Bool>:
+    reg : Bool <- F.is_regular_file(path)
     r : F.Ran() <- F.run("/bin/test", ["-r", path])
-    return U32.is_eq(F.status(r), 0)
+    return Bool.and(reg, U32.is_eq(F.status(r), 0))
 
 def presence(ok: Bool) -> String:
   match ok:

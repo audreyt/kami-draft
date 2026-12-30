@@ -56,23 +56,116 @@ def prefixed(lines: List<&2, String>) -> List<&2, String>:
     case line <> rest:
       (L.text(L.QuoteMark{}) ++ line) <> prefixed(rest)
 
-def after_cr(parts: List<&2, String>) -> String:
-  match parts:
-    case Nil{}:
-      ""
-    case +part <> rest:
-      Bool.pick(String, String.starts_with(part, "\n"), part, "\n" ++ part) ++ after_cr(rest)
+def is_line_break_code(+c: U32) -> Bool:
+  Bool.or(U32.is_eq(c, 10),
+    Bool.or(U32.is_eq(c, 11),
+      Bool.or(U32.is_eq(c, 12),
+        Bool.or(U32.is_eq(c, 13),
+          Bool.or(U32.is_eq(c, 133),
+            Bool.or(U32.is_eq(c, 8232), U32.is_eq(c, 8233)))))))
 
-def from_parts(parts: List<&2, String>) -> String:
-  match parts:
-    case Nil{}:
-      ""
-    case first <> rest:
-      first ++ after_cr(rest)
+def is_control_code(+c: U32) -> Bool:
+  Bool.or(U32.is_lt(c, 32),
+    Bool.or(U32.is_eq(c, 127),
+      Bool.or(U32.is_eq(c, 133),
+        Bool.or(U32.is_eq(c, 8232), U32.is_eq(c, 8233)))))
 
-# CRLF and a lone CR become LF, so no line escapes a rule that goes by lines.
+def is_blank_code(+c: U32) -> Bool:
+  Bool.or(U32.is_eq(c, 32),
+    Bool.or(Bool.and(U32.is_ge(c, 9), U32.is_le(c, 13)),
+      Bool.or(U32.is_eq(c, 133),
+        Bool.or(U32.is_eq(c, 160),
+          Bool.or(U32.is_eq(c, 5760),
+            Bool.or(U32.is_eq(c, 6158),
+              Bool.or(Bool.and(U32.is_ge(c, 8192), U32.is_le(c, 8205)),
+                Bool.or(U32.is_eq(c, 8232),
+                  Bool.or(U32.is_eq(c, 8233),
+                    Bool.or(U32.is_eq(c, 8239),
+                      Bool.or(U32.is_eq(c, 8287),
+                        Bool.or(U32.is_eq(c, 8288),
+                          Bool.or(U32.is_eq(c, 12288), U32.is_eq(c, 65279))))))))))))))
+
+def is_clean(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      True{}
+    case SCon{Chr{c}, rest}:
+      Bool.and(Bool.not(is_control_code(c)), is_clean(rest))
+
+def is_single_line(s: String) -> Bool:
+  is_clean(s)
+
+def is_blank(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      True{}
+    case SCon{Chr{c}, rest}:
+      Bool.and(is_blank_code(c), is_blank(rest))
+
+def has_visible(s: String) -> Bool:
+  Bool.not(is_blank(s))
+
+type TrimState is Data:
+  TrimAt{skipping: Bool, acc: String}
+
+def trim_step(skipping: Bool, blank: Bool, c: U32, acc: String) -> TrimState:
+  match skipping blank:
+    case True{} True{}:
+      TrimAt{True{}, acc}
+    case _ _:
+      TrimAt{False{}, SCon{Chr{c}, acc}}
+
+def drop_left_rev(s: String, st: TrimState) -> String:
+  match s st:
+    case SNil{} TrimAt{_, acc}:
+      acc
+    case SCon{Chr{+c}, rest} TrimAt{skipping, acc}:
+      drop_left_rev(rest, trim_step(skipping, is_blank_code(c), c, acc))
+
+def trim_blank(s: String) -> String:
+  drop_left_rev(drop_left_rev(s, TrimAt{True{}, ""}), TrimAt{True{}, ""})
+
+def has_vt_or_ff(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      False{}
+    case SCon{Chr{+c}, rest}:
+      Bool.or(Bool.or(U32.is_eq(c, 11), U32.is_eq(c, 12)), has_vt_or_ff(rest))
+
+type UnixState is Data:
+  UnixAt{prev_cr: Bool, acc: String}
+
+def unix_step(prev_cr: Bool, cr: Bool, lf: Bool, brk: Bool, c: U32, acc: String) -> UnixState:
+  match prev_cr cr lf brk:
+    case True{} False{} True{} _:
+      UnixAt{False{}, acc}
+    case _ True{} _ _:
+      UnixAt{True{}, SCon{'\n', acc}}
+    case _ False{} _ True{}:
+      UnixAt{False{}, SCon{'\n', acc}}
+    case _ False{} _ False{}:
+      UnixAt{False{}, SCon{Chr{c}, acc}}
+
+def unix_go(text: String, st: UnixState) -> String:
+  match text st:
+    case SNil{} UnixAt{_, acc}:
+      String.reverse(acc)
+    case SCon{Chr{+c}, rest} UnixAt{prev_cr, acc}:
+      unix_go(rest, unix_step(prev_cr, U32.is_eq(c, 13), U32.is_eq(c, 10), is_line_break_code(c), c, acc))
+
+# CRLF, CR, VT, FF, NEL, U+2028 and U+2029 become LF, tail-recursively.
 def unix(text: String) -> String:
-  from_parts(String.split(text, '\r'))
+  unix_go(text, UnixAt{False{}, ""})
+
+def single_line_go(text: String, acc: String) -> String:
+  match text:
+    case SNil{}:
+      String.reverse(acc)
+    case SCon{Chr{+c}, rest}:
+      single_line_go(rest, SCon{Chr{Bool.pick(U32, U32.is_eq(c, 10), 32, c)}, acc})
+
+def single_line(text: String) -> String:
+  single_line_go(unix(text), "")
 
 def quoted(text: String) -> String:
   String.join(prefixed(String.lines(String.trim(unix(text)))), L.text(L.NewLine{}))

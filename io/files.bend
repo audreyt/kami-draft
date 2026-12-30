@@ -68,6 +68,11 @@ def status(r: Ran()) -> U32:
     case (code, _):
       code
 
+def is_regular_file(path: String) -> IO(Bool):
+  do IO<Bool>:
+    r : Ran() <- run("/bin/test", ["-f", path])
+    return U32.is_eq(status(r), 0)
+
 def distinct_source(thread: String, source: String) -> IO(Bool):
   do IO<Bool>:
     result : Ran() <- run("/bin/test", [thread, "-ef", source])

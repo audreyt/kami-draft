@@ -1169,3 +1169,68 @@ law non_terminal_low_surrogate_is_replaced:
 law valid_surrogate_pair_is_decoded:
   {J.parse("\"\\uD83D\\uDE00\"") == Some{J.JText{"\u{1F600}"}} : Maybe<&2, J.Json>}
 
+# ---------------------------------------------------------------------------
+# 8. Model paths, digest format and self path
+# ---------------------------------------------------------------------------
+law relative_binary_is_refused:
+  {B.model_paths_ok("/opt/ds4", "./ds4-server", "/opt/gguf", ["model.gguf"]) == False{} : Bool}
+
+law relative_weights_dir_is_refused:
+  {B.model_paths_ok("/opt/ds4", "/opt/ds4/ds4-server", "gguf", ["model.gguf"]) == False{} : Bool}
+
+law empty_weights_dir_is_refused:
+  {B.model_paths_ok("/opt/ds4", "/opt/ds4/ds4-server", "", ["model.gguf"]) == False{} : Bool}
+
+law empty_weights_list_is_refused:
+  {B.weights_list_ok(Nil{}) == False{} : Bool}
+
+law stdin_token_binary_is_refused:
+  {B.binary_path_ok("-") == False{} : Bool}
+
+law dev_stdin_binary_is_refused:
+  {B.binary_path_ok("/dev/stdin") == False{} : Bool}
+
+law absolute_weight_file_is_refused:
+  {B.weights_list_ok(["/opt/other/model.gguf"]) == False{} : Bool}
+
+law parent_traversal_weight_file_is_refused:
+  {B.weights_list_ok(["../secret.gguf"]) == False{} : Bool}
+
+law newline_in_weight_file_is_refused:
+  {B.weights_list_ok(["a\nb.gguf"]) == False{} : Bool}
+
+law absolute_model_paths_and_unicode_weights_are_accepted:
+  {B.model_paths_ok("/opt/ds4", "/opt/ds4/ds4-server", "/opt/模型", ["權重-01.gguf"]) == True{} : Bool}
+
+law escaped_openssl_digest_is_refused:
+  {Gate.is_sha256("\\e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == False{} : Bool}
+
+law valid_sha256_digest_is_accepted:
+  {Gate.is_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == True{} : Bool}
+
+law relative_self_path_is_refused:
+  {Gate.self_path_ok("kami-draft") == False{} : Bool}
+
+law absolute_self_path_is_accepted:
+  {Gate.self_path_ok("/usr/local/bin/kami-draft") == True{} : Bool}
+
+law openssl_digest_argv_refuses_options_relative_and_stdin:
+  {Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("-")),
+    Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("--")),
+      Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("-r")),
+        Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("./model.bin")),
+          Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("/dev/stdin")),
+            Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("/dev/fd/0")),
+              Bool.and(Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("/opt/../etc/passwd")),
+                Maybe.is_none(&1, List<String>, Gate.openssl_digest_argv("/opt/a\nb"))))))))) == True{} : Bool}
+
+law openssl_digest_argv_omits_double_dash_for_safe_paths:
+  {Gate.openssl_digest_argv("/opt/模型/權重 01.gguf") == Some{["dgst", "-sha256", "-r", "/opt/模型/權重 01.gguf"]} : Maybe<&1, List<String>>}
+
+law lsof_txt_path_ignores_warnings_and_non_txt_entries:
+  {Gate.lsof_txt_path(["lsof: WARNING: can't stat() nullfs", "      Output information may be incomplete.", "note: /fake", "n/before/ftxt", "p100", "fcwd", "n/tmp", "ftxt", "nrelative/bin"]) == None{} : Maybe<&2, String>}
+
+law lsof_txt_path_extracts_txt_with_warnings_spaces_and_chinese:
+  {Gate.lsof_txt_path(["lsof: WARNING: can't stat() nullfs", "      Output information may be incomplete.", "p24798", "fcwd", "n/tmp", "ftxt", "n/Users/user/測試目錄 with space/kami-draft", "ftxt", "n/usr/lib/dyld"]) == Some{"/Users/user/測試目錄 with space/kami-draft"} : Maybe<&2, String>}
+
+

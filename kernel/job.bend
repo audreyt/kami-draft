@@ -33,6 +33,63 @@ def closed(ok: Bool, what: String) -> Result<&2, &2, String, Unit>:
     case False{}:
       Fail{"job: unknown key or not an object in " ++ what}
 
+def no_parent_segments(parts: List<&2, String>) -> Bool:
+  match parts:
+    case Nil{}:
+      True{}
+    case p <> rest:
+      Bool.and(Bool.not(String.eq(p, "..")), no_parent_segments(rest))
+
+def no_dot_or_empty_segments(parts: List<&2, String>) -> Bool:
+  match parts:
+    case Nil{}:
+      True{}
+    case +p <> rest:
+      Bool.and(Bool.not(String.is_empty(p)),
+        Bool.and(Bool.not(String.eq(p, ".")),
+          Bool.and(Bool.not(String.eq(p, "..")), no_dot_or_empty_segments(rest))))
+
+def is_stdin_path(+path: String) -> Bool:
+  Bool.or(String.eq(path, "/dev/stdin"), String.eq(path, "/dev/fd/0"))
+
+def dir_path_ok(+path: String) -> Bool:
+  Bool.and(N.is_clean(path),
+    Bool.and(String.starts_with(path, "/"),
+      Bool.and(Bool.not(String.eq(path, "/")), no_parent_segments(String.split(path, '/')))))
+
+def binary_path_ok(+path: String) -> Bool:
+  Bool.and(dir_path_ok(path),
+    Bool.and(Bool.not(String.ends_with(path, "/")), Bool.not(is_stdin_path(path))))
+
+def weight_file_ok(+file: String) -> Bool:
+  Bool.and(N.is_clean(file), no_dot_or_empty_segments(String.split(file, '/')))
+
+def all_weight_files_ok(files: List<&2, String>) -> Bool:
+  match files:
+    case Nil{}:
+      True{}
+    case f <> rest:
+      Bool.and(weight_file_ok(f), all_weight_files_ok(rest))
+
+def weights_list_ok(files: List<&2, String>) -> Bool:
+  match files:
+    case Nil{}:
+      False{}
+    case f <> rest:
+      all_weight_files_ok(f <> rest)
+
+def model_paths_ok(engine_dir: String, binary: String, weights_dir: String, weights_files: List<&2, String>) -> Bool:
+  Bool.and(dir_path_ok(engine_dir),
+    Bool.and(binary_path_ok(binary),
+      Bool.and(dir_path_ok(weights_dir), weights_list_ok(weights_files))))
+
+def paths_checked(ok: Bool, at: String) -> Result<&2, &2, String, Unit>:
+  match ok:
+    case True{}:
+      Done{Unit{}}
+    case False{}:
+      Fail{"job: " ++ at ++ " needs absolute clean engine_dir, binary and weights_dir, and non-empty relative weights_files"}
+
 # The program a server runs is always the hashed binary, so the job gives its
 # arguments only (see kernel/gate.bend).
 def server_only(ok: Bool, server: List<&2, String>, at: String) -> Result<&2, &2, String, List<&2, String>>:
@@ -60,11 +117,12 @@ def model(+x: J.Json, +at: String) -> Result<&2, &2, String, Model>:
     commit : String <- want(String, G.text(G.get(x, "commit")), at ++ ".commit")
     machine : String <- want(String, G.text(G.get(x, "machine")), at ++ ".machine")
     api_model : String <- want(String, G.text(G.get(x, "api_model")), at ++ ".api_model")
-    engine_dir : String <- want(String, G.text(G.get(x, "engine_dir")), at ++ ".engine_dir")
-    binary : String <- want(String, G.text(G.get(x, "binary")), at ++ ".binary")
+    +engine_dir : String <- want(String, G.text(G.get(x, "engine_dir")), at ++ ".engine_dir")
+    +binary : String <- want(String, G.text(G.get(x, "binary")), at ++ ".binary")
     binary_sha256 : String <- want(String, G.text(G.get(x, "binary_sha256")), at ++ ".binary_sha256")
-    weights_dir : String <- want(String, G.text(G.get(x, "weights_dir")), at ++ ".weights_dir")
-    weights_files : List<&2, String> <- want(List<&2, String>, G.texts_of(G.list(G.get(x, "weights_files"))), at ++ ".weights_files")
+    +weights_dir : String <- want(String, G.text(G.get(x, "weights_dir")), at ++ ".weights_dir")
+    +weights_files : List<&2, String> <- want(List<&2, String>, G.texts_of(G.list(G.get(x, "weights_files"))), at ++ ".weights_files")
+    paths_ok : Unit <- paths_checked(model_paths_ok(engine_dir, binary, weights_dir, weights_files), at)
     weights_sha256 : String <- want(String, G.text(G.get(x, "weights_sha256")), at ++ ".weights_sha256")
     port : Nat <- want(Nat, G.nat(G.get(x, "port")), at ++ ".port")
     listed : List<&2, String> <- want(List<&2, String>, G.texts_of(G.list(G.get(x, "server"))), at ++ ".server")

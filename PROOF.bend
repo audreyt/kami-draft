@@ -1107,3 +1107,58 @@ def Law.non_terminal_low_surrogate_is_replaced():
 def Law.valid_surrogate_pair_is_decoded():
   {==}
 
+def Law.relative_binary_is_refused():
+  {==}
+
+def Law.relative_weights_dir_is_refused():
+  {==}
+
+def Law.empty_weights_dir_is_refused():
+  {==}
+
+def Law.empty_weights_list_is_refused():
+  {==}
+
+def Law.stdin_token_binary_is_refused():
+  {==}
+
+def Law.dev_stdin_binary_is_refused():
+  {==}
+
+def Law.absolute_weight_file_is_refused():
+  {==}
+
+def Law.parent_traversal_weight_file_is_refused():
+  {==}
+
+def Law.newline_in_weight_file_is_refused():
+  {==}
+
+def Law.absolute_model_paths_and_unicode_weights_are_accepted():
+  {==}
+
+def Law.escaped_openssl_digest_is_refused():
+  {==}
+
+def Law.valid_sha256_digest_is_accepted():
+  {==}
+
+def Law.relative_self_path_is_refused():
+  {==}
+
+def Law.absolute_self_path_is_accepted():
+  {==}
+
+def Law.openssl_digest_argv_refuses_options_relative_and_stdin():
+  {==}
+
+def Law.openssl_digest_argv_omits_double_dash_for_safe_paths():
+  {==}
+
+def Law.lsof_txt_path_ignores_warnings_and_non_txt_entries():
+  {==}
+
+def Law.lsof_txt_path_extracts_txt_with_warnings_spaces_and_chinese():
+  {==}
+
+

@@ -403,6 +403,71 @@ def add_nat(n: Maybe<&2, Nat>, rest: List<&2, Nat>) -> List<&2, Nat>:
     case None{}:
       rest
 
+def is_lower_hex_code(+c: U32) -> Bool:
+  Bool.or(Bool.and(U32.is_ge(c, 48), U32.is_le(c, 57)), Bool.and(U32.is_ge(c, 97), U32.is_le(c, 102)))
+
+def all_lower_hex(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      True{}
+    case SCon{Chr{c}, rest}:
+      Bool.and(is_lower_hex_code(c), all_lower_hex(rest))
+
+def is_sha256(+s: String) -> Bool:
+  Bool.and(Nat.is_eq(String.length(s), 64n), all_lower_hex(s))
+
+def self_path_ok(+path: String) -> Bool:
+  Bool.and(N.is_clean(path),
+    Bool.and(String.starts_with(path, "/"),
+      Bool.and(Bool.not(String.ends_with(path, "/")), quote_free(path))))
+
+def no_parent_seg(parts: List<&2, String>) -> Bool:
+  match parts:
+    case Nil{}:
+      True{}
+    case p <> rest:
+      Bool.and(Bool.not(String.eq(p, "..")), no_parent_seg(rest))
+
+def is_stdin_target(+path: String) -> Bool:
+  Bool.or(String.eq(path, "/dev/stdin"), String.eq(path, "/dev/fd/0"))
+
+# Paths passed to `/usr/bin/openssl dgst -sha256 -r <path>` must be clean
+# absolute file paths (never option-like tokens such as `-` or `--`, and never
+# stdin device aliases), so `--` is omitted and LibreSSL on macOS accepts it.
+def hash_path_ok(+path: String) -> Bool:
+  Bool.and(N.is_clean(path),
+    Bool.and(String.starts_with(path, "/"),
+      Bool.and(Bool.not(String.ends_with(path, "/")),
+        Bool.and(Bool.not(is_stdin_target(path)), no_parent_seg(String.split(path, '/'))))))
+
+def openssl_digest_argv(+path: String) -> Maybe<&1, List<String>>:
+  Bool.pick(Maybe<&1, List<String>>, hash_path_ok(path),
+    Some{["dgst", "-sha256", "-r", path]},
+    None{})
+
+def lsof_txt_step(is_txt: Bool, is_other_fd: Bool, is_path: Bool, in_txt: Bool, line: String, next: Bool -> Maybe<&2, String>) -> Maybe<&2, String>:
+  match is_txt is_other_fd is_path:
+    case True{} _ _:
+      next(True{})
+    case False{} True{} _:
+      next(False{})
+    case False{} False{} True{}:
+      Some{String.drop(line, 1n)}
+    case False{} False{} False{}:
+      next(in_txt)
+
+def lsof_txt_go(lines: List<&2, String>, +in_txt: Bool) -> Maybe<&2, String>:
+  match lines:
+    case Nil{}:
+      None{}
+    case +line <> rest:
+      lsof_txt_step(String.eq(line, "ftxt"), String.starts_with(line, "f"), Bool.and(in_txt, String.starts_with(line, "n/")), in_txt, line, state => lsof_txt_go(rest, state))
+
+# First executable path (`ftxt` -> `n/...`) from `lsof -a -p PID -d txt -Fn`.
+# Ignores warnings, process headers and non-txt descriptors.
+def lsof_txt_path(lines: List<&2, String>) -> Maybe<&2, String>:
+  lsof_txt_go(lines, False{})
+
 # The lines of `lsof -t`.
 def pids(lines: List<&2, String>) -> List<&2, Nat>:
   match lines:

@@ -450,6 +450,54 @@
       "file": "lib/json.bend",
       "find": "Chr{Bool.pick(U32, is_low(c), 65533, c)}",
       "replace": "Chr{c}"
+    },
+    {
+      "name": "relative engine binary path passes",
+      "file": "kernel/job.bend",
+      "find": "Bool.and(String.starts_with(path, \"/\"),\n      Bool.and(Bool.not(String.eq(path, \"/\")), no_parent_segments(String.split(path, '/'))))",
+      "replace": "True{}"
+    },
+    {
+      "name": "empty weights list passes",
+      "file": "kernel/job.bend",
+      "find": "def weights_list_ok(files: List<&2, String>) -> Bool:\n  match files:\n    case Nil{}:\n      False{}\n    case f <> rest:\n      all_weight_files_ok(f <> rest)",
+      "replace": "def weights_list_ok(files: List<&2, String>) -> Bool:\n  all_weight_files_ok(files)"
+    },
+    {
+      "name": "absolute weight file passes",
+      "file": "kernel/job.bend",
+      "find": "Bool.not(String.is_empty(p))",
+      "replace": "True{}"
+    },
+    {
+      "name": "dev stdin binary passes",
+      "file": "kernel/job.bend",
+      "find": "Bool.not(is_stdin_path(path))",
+      "replace": "True{}"
+    },
+    {
+      "name": "escaped sha256 digest passes",
+      "file": "kernel/gate.bend",
+      "find": "Bool.and(Nat.is_eq(String.length(s), 64n), all_lower_hex(s))",
+      "replace": "True{}"
+    },
+    {
+      "name": "openssl digest argv inserts double dash incompatible with libressl",
+      "file": "kernel/gate.bend",
+      "find": "Some{[\"dgst\", \"-sha256\", \"-r\", path]}",
+      "replace": "Some{[\"dgst\", \"-sha256\", \"-r\", \"--\", path]}"
+    },
+    {
+      "name": "openssl digest argv accepts option token",
+      "file": "kernel/gate.bend",
+      "find": "Bool.pick(Maybe<&1, List<String>>, hash_path_ok(path),",
+      "replace": "Bool.pick(Maybe<&1, List<String>>, True{},"
+    },
+    {
+      "name": "lsof txt parser ignores ftxt tag",
+      "file": "kernel/gate.bend",
+      "find": "Bool.and(in_txt, String.starts_with(line, \"n/\"))",
+      "replace": "String.starts_with(line, \"n/\")"
     }
   ]
 }
