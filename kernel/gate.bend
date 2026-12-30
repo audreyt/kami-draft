@@ -416,6 +416,19 @@ def all_lower_hex(s: String) -> Bool:
 def is_sha256(+s: String) -> Bool:
   Bool.and(Nat.is_eq(String.length(s), 64n), all_lower_hex(s))
 
+def shift_port(room: Bool, port: U32) -> U32:
+  match room:
+    case True{}:
+      (port + 1000 : U32)
+    case False{}:
+      (port - 1000 : U32)
+
+def probe_other_port_u32(+port: U32) -> U32:
+  shift_port(U32.is_le(port, 64535), port)
+
+def probe_other_port(port: Nat) -> Nat:
+  U32.to_nat(probe_other_port_u32(U32.from_nat(port)))
+
 def self_path_ok(+path: String) -> Bool:
   Bool.and(N.is_clean(path),
     Bool.and(String.starts_with(path, "/"),

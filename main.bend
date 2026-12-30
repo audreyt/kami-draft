@@ -340,7 +340,7 @@ def checked_probe(r: F.Ran()) -> IO(T.Sandbox):
 def probe(+self: String, +out: String, +port: Nat) -> IO(T.Sandbox):
   do IO<T.Sandbox>:
     profile : String <- profile_file(self, out, "probe.sb", [port])
-    r : F.Ran() <- contained(profile, self, ["inner", "probe", Nat.show(port), Nat.show(Nat.add(port, 1000n))])
+    r : F.Ran() <- contained(profile, self, ["inner", "probe", Nat.show(port), Nat.show(K.probe_other_port(port))])
     checked_probe(r)
 
 # The model server's own sandbox, seen to hold before the server starts.
@@ -355,7 +355,7 @@ def server_fence(+self: String, +out: String, name: String, +port: Nat) -> IO(St
   do IO<String>:
     +path : String = out ++ "/server-" ++ name ++ ".sb"
     F.write(path, K.server_profile(port))
-    r : F.Ran() <- contained(path, self, ["inner", "probe", Nat.show(port), Nat.show(Nat.add(port, 1000n))])
+    r : F.Ran() <- contained(path, self, ["inner", "probe", Nat.show(port), Nat.show(K.probe_other_port(port))])
     fenced(r, path)
 
 # ---------------------------------------------------------------------------

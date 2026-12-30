@@ -1199,5 +1199,51 @@ def Law.judge_state_quotes_and_spaces_questions():
 def Law.judge_state_keeps_chinese_question():
   {==}
 
+def Law.zero_port_is_refused():
+  {==}
+
+def Law.out_of_range_port_is_refused():
+  {==}
+
+def Law.valid_ports_are_accepted():
+  {==}
+
+def Law.high_port_probe_stays_in_range():
+  {==}
+
+def Law.oversized_chunk_size_is_broken(v, out):
+  {==}
+
+def Law.empty_chunk_size_line_is_broken(out):
+  {==}
+
+def Law.bare_lf_in_chunk_extension_is_broken(sz, out):
+  {==}
+
+def Law.valid_chunk_extension_cr_continues(sz, out):
+  {==}
+
+def Law.complete_content_length_reply_does_not_wait_for_eof():
+  {==}
+
+def Law.short_content_length_reply_is_not_complete():
+  {==}
+
+def Law.close_delimited_reply_waits_for_eof():
+  {==}
+
+def Law.colon_in_content_length_is_refused():
+  {==}
+
+def Law.indented_content_length_is_refused():
+  {==}
+
+def Law.bare_lf_in_http_headers_is_refused():
+  {==}
+
+def Law.valid_crlf_content_length_reply_is_accepted():
+  {==}
+
+
 
 

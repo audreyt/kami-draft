@@ -516,6 +516,42 @@
       "file": "kernel/requests.bend",
       "find": "def questions(list: List<&2, String>, +i: Nat) -> List<&2, G.Entry>:\n  match list:\n    case Nil{}:\n      Nil{}\n    case _ <> rest:\n      G.Entry{\"q\" ++ Nat.show(i), question(i)} <> questions(rest, 1n+i)",
       "replace": "def questions(list: List<&2, String>, +i: Nat) -> List<&2, G.Entry>:\n  match list:\n    case Nil{}:\n      Nil{}\n    case q <> rest:\n      G.Entry{\"q\" ++ Nat.show(i), G.object([G.Entry{\"type\", G.str(\"noul\")}, G.Entry{\"instructions\", G.str(q)}])} <> questions(rest, 1n+i)"
+    },
+    {
+      "name": "out of range job port passes",
+      "file": "kernel/job.bend",
+      "find": "Bool.and(U32.is_ge(p, 1), U32.is_le(p, 65535))",
+      "replace": "True{}"
+    },
+    {
+      "name": "oversized chunk size is not capped",
+      "file": "kernel/http.bend",
+      "find": "add_hex(U32.is_le(size, 6553600), size, v, out)",
+      "replace": "SizeLine{True{}, (size * 16 + v : U32), out}"
+    },
+    {
+      "name": "empty chunk size line passes as zero",
+      "file": "kernel/http.bend",
+      "find": "    case None{} True{} _ True{}:\n      SizeLF{size, out}",
+      "replace": "    case None{} True{} _ _:\n      SizeLF{size, out}"
+    },
+    {
+      "name": "bare lf in chunk extension is ignored",
+      "file": "kernel/http.bend",
+      "find": "    case False{} True{}:\n      Broken{}",
+      "replace": "    case False{} True{}:\n      SizeExt{size, out}"
+    },
+    {
+      "name": "complete content length reply waits forever for eof",
+      "file": "kernel/http.bend",
+      "find": "    case HeadOk{_, False{}, HasCL{n}}:\n      Nat.is_le(n, List.length(&2, U32, rest))",
+      "replace": "    case HeadOk{_, False{}, HasCL{n}}:\n      False{}"
+    },
+    {
+      "name": "bare lf in http headers is split as header line",
+      "file": "kernel/http.bend",
+      "find": "    case False{} True{}:\n      LsBad{}",
+      "replace": "    case False{} True{}:\n      LsNormal{\"\", String.reverse(cur) <> lines}"
     }
   ]
 }

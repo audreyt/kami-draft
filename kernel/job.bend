@@ -83,6 +83,42 @@ def model_paths_ok(engine_dir: String, binary: String, weights_dir: String, weig
     Bool.and(binary_path_ok(binary),
       Bool.and(dir_path_ok(weights_dir), weights_list_ok(weights_files))))
 
+def port_u32_ok(+p: U32) -> Bool:
+  Bool.and(U32.is_ge(p, 1), U32.is_le(p, 65535))
+
+def port_u32_step(ok: Bool, acc: U32, c: U32) -> Maybe<&2, U32>:
+  match ok:
+    case True{}:
+      Some{(acc * 10 + (c - 48) : U32)}
+    case False{}:
+      None{}
+
+def port_u32_go(s: String, cur: Maybe<&2, U32>) -> Maybe<&2, U32>:
+  match s cur:
+    case _ None{}:
+      None{}
+    case SNil{} Some{+acc}:
+      Bool.pick(Maybe<&2, U32>, port_u32_ok(acc), Some{acc}, None{})
+    case SCon{Chr{+c}, rest} Some{+acc}:
+      port_u32_go(rest, port_u32_step(Bool.and(Bool.and(U32.is_ge(c, 48), U32.is_le(c, 57)), U32.is_le(acc, 6553)), acc, c))
+
+def port_u32_from_text(+s: String) -> Maybe<&2, U32>:
+  Bool.pick(Maybe<&2, U32>, Bool.not(String.is_empty(s)), port_u32_go(s, Some{0}), None{})
+
+def port_from_u32(m: Maybe<&2, U32>) -> Maybe<&2, Nat>:
+  match m:
+    case Some{p}:
+      Some{U32.to_nat(p)}
+    case None{}:
+      None{}
+
+def port_of(m: Maybe<&2, J.Json>) -> Maybe<&2, Nat>:
+  match m:
+    case Some{J.JNumber{t}}:
+      port_from_u32(port_u32_from_text(t))
+    case _:
+      None{}
+
 def paths_checked(ok: Bool, at: String) -> Result<&2, &2, String, Unit>:
   match ok:
     case True{}:
@@ -124,7 +160,7 @@ def model(+x: J.Json, +at: String) -> Result<&2, &2, String, Model>:
     +weights_files : List<&2, String> <- want(List<&2, String>, G.texts_of(G.list(G.get(x, "weights_files"))), at ++ ".weights_files")
     paths_ok : Unit <- paths_checked(model_paths_ok(engine_dir, binary, weights_dir, weights_files), at)
     weights_sha256 : String <- want(String, G.text(G.get(x, "weights_sha256")), at ++ ".weights_sha256")
-    port : Nat <- want(Nat, G.nat(G.get(x, "port")), at ++ ".port")
+    port : Nat <- want(Nat, port_of(G.get(x, "port")), at ++ ".port")
     listed : List<&2, String> <- want(List<&2, String>, G.texts_of(G.list(G.get(x, "server"))), at ++ ".server")
     server : List<&2, String> <- server_checked(listed, at)
     return Model{name, repo, revision, file, quantisation, engine, commit, machine, api_model, engine_dir, binary, binary_sha256, weights_dir, weights_files, weights_sha256, port, server}

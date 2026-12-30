@@ -31,6 +31,15 @@ def give_up(at: Poll_()) -> IO(Maybe<&2, List<&2, U32>>):
     case (sock, _):
       close_with(sock, None{})
 
+def finish_or_read(done: Bool, sock: Socket, ordered: List<&2, U32>, wait: U32, cont: Poll_() -> IO(Maybe<&2, List<&2, U32>>)) -> IO(Maybe<&2, List<&2, U32>>):
+  match done:
+    case True{}:
+      close_with(sock, Some{ordered})
+    case False{}:
+      do IO<Maybe<&2, List<&2, U32>>>:
+        next : Poll_() <- TCP.try_recv_bytes(sock, 65536, wait)
+        cont(next)
+
 def receive(fuel: Nat, at: Poll_(), +wait: U32, got: List<&2, U32>) -> IO(Maybe<&2, List<&2, U32>>):
   match fuel:
     case 0n:
@@ -38,9 +47,9 @@ def receive(fuel: Nat, at: Poll_(), +wait: U32, got: List<&2, U32>) -> IO(Maybe<
     case 1n+more:
       match at:
         case (sock, Ready{Done{Some{chunk}}}):
-          do IO<Maybe<&2, List<&2, U32>>>:
-            next : Poll_() <- TCP.try_recv_bytes(sock, 65536, wait)
-            receive(more, next, wait, onto(chunk, got))
+          +next_got = onto(chunk, got)
+          +ordered = List.reverse(&2, U32, next_got)
+          finish_or_read(H.is_complete(ordered), sock, ordered, wait, next => receive(more, next, wait, next_got))
         case (sock, Ready{Done{None{}}}):
           close_with(sock, Some{List.reverse(&2, U32, got)})
         case (sock, _):

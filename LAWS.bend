@@ -1271,5 +1271,71 @@ law judge_state_quotes_and_spaces_questions:
 law judge_state_keeps_chinese_question:
   {String.contains(P.judge_state("讀者", "信件", "揭露", ["這份草稿是否經過人工審查？"]), "QUESTION 1\n<<<\n這份草稿是否經過人工審查？\n>>>\n") == True{} : Bool}
 
+# ---------------------------------------------------------------------------
+# 10. Port bounds and HTTP framing hardening
+# ---------------------------------------------------------------------------
+law zero_port_is_refused:
+  {B.port_u32_from_text("0") == None{} : Maybe<&2, U32>}
+
+law out_of_range_port_is_refused:
+  {Bool.and(Maybe.is_none(&2, U32, B.port_u32_from_text("65536")), Bool.and(Maybe.is_none(&2, U32, B.port_u32_from_text("4294986722")), Maybe.is_none(&2, U32, B.port_u32_from_text("281474976710655")))) == True{} : Bool}
+
+law valid_ports_are_accepted:
+  {Bool.and(B.port_u32_ok(1), Bool.and(Maybe.is_some(&2, U32, B.port_u32_from_text("19426")), Maybe.is_some(&2, U32, B.port_u32_from_text("65535")))) == True{} : Bool}
+
+law high_port_probe_stays_in_range:
+  {Bool.and(B.port_u32_ok(Gate.probe_other_port_u32(65000)), Bool.not(U32.is_eq(Gate.probe_other_port_u32(65000), 65000))) == True{} : Bool}
+
+law oversized_chunk_size_is_broken:
+  for +v: U32
+  for +out: List<&2, U32>
+  {H.is_broken(H.size_step(Some{v}, False{}, False{}, True{}, 6553601, out)) == True{} : Bool}
+
+law empty_chunk_size_line_is_broken:
+  for +out: List<&2, U32>
+  {H.is_broken(H.chunk_step(H.SizeLine{False{}, 0, out}, 13)) == True{} : Bool}
+
+law bare_lf_in_chunk_extension_is_broken:
+  for +sz: U32
+  for +out: List<&2, U32>
+  {H.is_broken(H.chunk_step(H.SizeExt{sz, out}, 10)) == True{} : Bool}
+
+law valid_chunk_extension_cr_continues:
+  for +sz: U32
+  for +out: List<&2, U32>
+  {H.is_broken(H.chunk_step(H.SizeExt{sz, out}, 13)) == False{} : Bool}
+
+def ascii_bytes(chars: List<&2, Char>) -> List<&2, U32>:
+  match chars:
+    case Nil{}:
+      Nil{}
+    case Chr{c} <> rest:
+      c <> ascii_bytes(rest)
+
+def bytes_of(s: String) -> List<&2, U32>:
+  ascii_bytes(String.to_list(s))
+
+law complete_content_length_reply_does_not_wait_for_eof:
+  {H.is_complete(bytes_of("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")) == True{} : Bool}
+
+law short_content_length_reply_is_not_complete:
+  {H.is_complete(bytes_of("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhel")) == False{} : Bool}
+
+law close_delimited_reply_waits_for_eof:
+  {H.is_complete(bytes_of("HTTP/1.1 200 OK\r\n\r\nhello")) == False{} : Bool}
+
+law colon_in_content_length_is_refused:
+  {H.response(bytes_of("HTTP/1.1 200 OK\r\nContent-Length: 5:999\r\n\r\nhelloTRAIL")) == None{} : Maybe<&2, H.Response>}
+
+law indented_content_length_is_refused:
+  {H.response(bytes_of("HTTP/1.1 200 OK\r\n Content-Length: 5\r\n\r\nhelloTRAIL")) == None{} : Maybe<&2, H.Response>}
+
+law bare_lf_in_http_headers_is_refused:
+  {H.response(bytes_of("HTTP/1.1 200 OK\r\nX-Ign: 1\nContent-Length: 5\r\n\r\nhelloTRAIL")) == None{} : Maybe<&2, H.Response>}
+
+law valid_crlf_content_length_reply_is_accepted:
+  {H.response(bytes_of("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")) == Some{H.Response{200n, "hello"}} : Maybe<&2, H.Response>}
+
+
 
 
