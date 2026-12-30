@@ -7,6 +7,7 @@ import ./jget.bend as G
 import ./types.bend as T
 import ./gate.bend as K
 import ./lines.bend as N
+import ./markdown.bend as Md
 
 # `commit` and the two sha256 are what the author declares; the program hashes
 # the engine binary and the weight files itself and refuses a mismatch.
@@ -365,47 +366,12 @@ def or_root(+dir: String) -> String:
 def directory(path: String) -> String:
   or_root(String.join(drop_last(String.split(path, '/')), "/"))
 
-def fence(line: String, open: Bool) -> Bool:
-  Bool.xor(String.starts_with(String.trim(line), "```"), open)
-
-def heading(line: String, open: Bool) -> Bool:
-  Bool.and(Bool.not(open), String.starts_with(line, "#"))
-
-def inside_after(inside: Bool, is_heading: Bool, matches: Bool) -> Bool:
-  match inside:
-    case True{}:
-      Bool.not(is_heading)
-    case False{}:
-      Bool.and(is_heading, matches)
-
-def keep_line(now: Bool, line: String, rest: List<&2, String>) -> List<&2, String>:
-  match now:
-    case True{}:
-      line <> rest
-    case False{}:
-      rest
-
-def section_lines(lines: List<&2, String>, +wanted: String, +inside: Bool, +open: Bool) -> List<&2, String>:
-  match lines:
-    case Nil{}:
-      Nil{}
-    case +line <> rest:
-      +now = inside_after(inside, heading(line, open), String.eq(line, wanted))
-      keep_line(now, line, section_lines(rest, wanted, now, fence(line, open)))
-
 def found_lines(lines: List<&2, String>) -> Maybe<&2, String>:
   match lines:
     case Nil{}:
       None{}
     case _:
       Some{String.join(lines, "\n")}
-
-def headings_named(lines: List<&2, String>, +wanted: String, +open: Bool) -> Nat:
-  match lines:
-    case Nil{}:
-      0n
-    case +line <> rest:
-      Nat.add(Bool.pick(Nat, Bool.and(heading(line, open), String.eq(line, wanted)), 1n, 0n), headings_named(rest, wanted, fence(line, open)))
 
 def only_one(once: Bool, found: Maybe<&2, String>) -> Maybe<&2, String>:
   match once:
@@ -414,14 +380,23 @@ def only_one(once: Bool, found: Maybe<&2, String>) -> Maybe<&2, String>:
     case False{}:
       None{}
 
+def cut_lines(+lines: List<&2, String>, +wanted: String) -> Maybe<&2, String>:
+  only_one(Nat.is_eq(Md.headings_named(lines, wanted, Md.MdNormal{}), 1n), found_lines(Md.section_lines(lines, wanted, False{}, Md.MdNormal{})))
+
+def cut_clean(has_ctrl: Bool, text: String, wanted: String) -> Maybe<&2, String>:
+  match has_ctrl:
+    case True{}:
+      None{}
+    case False{}:
+      cut_lines(Md.prepare_lines(text), wanted)
+
 def cut(whole: Bool, +text: String, +wanted: String) -> Maybe<&2, String>:
   match whole:
     case True{}:
       Some{text}
     case False{}:
-      +lines = String.lines(N.unix(text))
-      only_one(Nat.is_eq(headings_named(lines, wanted, False{}), 1n), found_lines(section_lines(lines, wanted, False{}, False{})))
+      cut_clean(N.has_vt_or_ff(text), text, wanted)
 
-# None when the heading is not in the file exactly once.
+# None when the heading is not in the file exactly once, or ambiguous VT/FF appear.
 def section(text: String, +wanted: String) -> Maybe<&2, String>:
   cut(String.is_empty(wanted), text, wanted)

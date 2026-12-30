@@ -388,7 +388,7 @@
     {
       "name": "a repeated heading is accepted",
       "file": "kernel/job.bend",
-      "find": "Nat.is_eq(headings_named(lines, wanted, False{}), 1n)",
+      "find": "Nat.is_eq(Md.headings_named(lines, wanted, Md.MdNormal{}), 1n)",
       "replace": "True{}"
     },
     {
@@ -624,6 +624,36 @@
       "file": "kernel/thread.bend",
       "find": "G.optional_text(G.get(x, \"sent_at\"))",
       "replace": "Some{\"\"}"
+    },
+    {
+      "name": "oversized file is silently truncated",
+      "file": "lib/utf8.bend",
+      "find": "def decode_at_cap(at_cap: Bool, left: U32, t: Text, b: U32) -> DecodeState:\n  match at_cap:\n    case True{}:\n      DecTooLarge{}",
+      "replace": "def decode_at_cap(at_cap: Bool, left: U32, t: Text, b: U32) -> DecodeState:\n  match at_cap:\n    case True{}:\n      DecAt{0, t}"
+    },
+    {
+      "name": "tilde fences are ignored in markdown sections",
+      "file": "kernel/markdown.bend",
+      "find": "Bool.pick(Maybe<&2, MdState>, String.starts_with(rest, \"~~~\"), open_fence_from(126, count_char(rest, 126, 0n)), None{})",
+      "replace": "None{}"
+    },
+    {
+      "name": "bom is not stripped before heading extraction",
+      "file": "kernel/markdown.bend",
+      "find": "def strip_bom(text: String) -> String:\n  match text:\n    case SCon{Chr{65279}, rest}:\n      rest\n    case other:\n      other",
+      "replace": "def strip_bom(text: String) -> String:\n  text"
+    },
+    {
+      "name": "html comments do not hide inner headings",
+      "file": "kernel/markdown.bend",
+      "find": "Bool.pick(Maybe<&2, MdState>, String.starts_with(rest, \"<!--\"), Some{MdComment{}},",
+      "replace": "Bool.pick(Maybe<&2, MdState>, False{}, Some{MdComment{}},"
+    },
+    {
+      "name": "vt and ff are allowed in headed markdown extraction",
+      "file": "kernel/job.bend",
+      "find": "cut_clean(N.has_vt_or_ff(text), text, wanted)",
+      "replace": "cut_clean(False{}, text, wanted)"
     }
   ]
 }

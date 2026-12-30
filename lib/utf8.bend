@@ -60,6 +60,55 @@ def text_end(t: Text) -> Maybe<&2, String>:
 def text_of(bytes: List<&2, U32>) -> Maybe<&2, String>:
   text_end(read_text(bytes, Reading{0n, 0, 0, ""}))
 
+type FileText is Data:
+  OkText{text: String}
+  InvalidUtf8{}
+  TooLarge{}
+
+type DecodeState is Data:
+  DecAt{left: U32, t: Text}
+  DecTooLarge{}
+
+def decode_end(t: Text) -> FileText:
+  match t:
+    case Reading{0n, _, _, text}:
+      OkText{String.reverse(text)}
+    case _:
+      InvalidUtf8{}
+
+def decode_finish(st: DecodeState) -> FileText:
+  match st:
+    case DecTooLarge{}:
+      TooLarge{}
+    case DecAt{_, t}:
+      decode_end(t)
+
+def decode_at_cap(at_cap: Bool, left: U32, t: Text, b: U32) -> DecodeState:
+  match at_cap:
+    case True{}:
+      DecTooLarge{}
+    case False{}:
+      DecAt{U32.sub(left, 1), byte(t, b)}
+
+def decode_step(st: DecodeState, b: U32) -> DecodeState:
+  match st:
+    case DecTooLarge{}:
+      DecTooLarge{}
+    case DecAt{+left, t}:
+      decode_at_cap(U32.is_eq(left, 0), left, t, b)
+
+def decode_run(bytes: List<&2, U32>, st: DecodeState) -> DecodeState:
+  match bytes:
+    case Nil{}:
+      st
+    case b <> rest:
+      decode_run(rest, decode_step(st, b))
+
+# Strict UTF-8 decode with an explicit byte cap; reading cap+1 bytes turns
+# silent truncation into TooLarge{}.
+def decode_file(bytes: List<&2, U32>, limit: U32) -> FileText:
+  decode_finish(decode_run(bytes, DecAt{limit, Reading{0n, 0, 0, ""}}))
+
 def width(+c: U32) -> Nat:
   Bool.pick(Nat, U32.is_lt(c, 128), 1n, Bool.pick(Nat, U32.is_lt(c, 2048), 2n, Bool.pick(Nat, U32.is_lt(c, 65536), 3n, 4n)))
 

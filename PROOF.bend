@@ -14,6 +14,7 @@ import ./kernel/http.bend as H
 import ./kernel/jget.bend as G
 import ./kernel/lines.bend as N
 import ./lib/json.bend as J
+import ./lib/utf8.bend as U
 import ./LAWS.bend as Law
 
 # ---------------------------------------------------------------------------
@@ -1359,6 +1360,43 @@ def Law.html_with_attributes_and_chinese_text_is_recognized():
 
 def Law.wrong_typed_sent_at_or_subject_refuses_message():
   {==}
+
+def Law.invalid_utf8_file_bytes_are_refused():
+  {==}
+
+def Law.oversized_file_bytes_are_refused():
+  {==}
+
+def Law.valid_utf8_chinese_file_bytes_decode():
+  {==}
+
+def Law.tilde_fence_hides_inner_heading():
+  {==}
+
+def Law.longer_backtick_fence_not_closed_by_three():
+  {==}
+
+def Law.four_space_backticks_do_not_hide_heading():
+  {==}
+
+def Law.indented_atx_and_setext_headings_end_section():
+  {==}
+
+def Law.html_comment_and_todo_do_not_cut_section():
+  {==}
+
+def Law.html_pre_div_and_cdata_hide_inner_headings():
+  {==}
+
+def Law.bom_does_not_hide_first_heading():
+  {==}
+
+def Law.unicode_sep_splits_heading_and_vt_is_refused():
+  {==}
+
+def Law.chinese_markdown_section_is_extracted():
+  {==}
+
 
 
 

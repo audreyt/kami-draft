@@ -26,6 +26,7 @@ import ./kernel/lines.bend as N
 import ./kernel/standard.bend as Std
 import ./kernel/distribution.bend as Dist
 import ./lib/json.bend as J
+import ./lib/utf8.bend as U
 
 # ---------------------------------------------------------------------------
 # Rulers: the laws measure with these, not with the program's own functions.
@@ -1472,6 +1473,46 @@ law html_with_attributes_and_chinese_text_is_recognized:
 
 law wrong_typed_sent_at_or_subject_refuses_message:
   {Bool.and(Maybe.is_none(&2, M.Message, M.message(mail(J.JField{"sent_at", J.JNumber{"1"}, J.JEnd{}}))), Maybe.is_none(&2, M.Message, M.message(mail(J.JField{"subject", J.JTruth{True{}}, J.JEnd{}})))) == True{} : Bool}
+
+# ---------------------------------------------------------------------------
+# 13. Strict bounded UTF-8 file decoding and CommonMark section extraction
+# ---------------------------------------------------------------------------
+law invalid_utf8_file_bytes_are_refused:
+  {U.decode_file([255], 10) == U.InvalidUtf8{} : U.FileText}
+
+law oversized_file_bytes_are_refused:
+  {U.decode_file([97, 98, 99], 2) == U.TooLarge{} : U.FileText}
+
+law valid_utf8_chinese_file_bytes_decode:
+  {U.decode_file([228, 184, 173, 230, 150, 135], 10) == U.OkText{"中文"} : U.FileText}
+
+law tilde_fence_hides_inner_heading:
+  {B.section("## A\n~~~\n## B\nbody\n~~~\n## C", "## A") == Some{"## A\n~~~\n## B\nbody\n~~~"} : Maybe<&2, String>}
+
+law longer_backtick_fence_not_closed_by_three:
+  {B.section("## A\n````\n## B\n```\n## C\n````\n## D", "## A") == Some{"## A\n````\n## B\n```\n## C\n````"} : Maybe<&2, String>}
+
+law four_space_backticks_do_not_hide_heading:
+  {B.section("## A\n    ```\n## B\nsecret", "## A") == Some{"## A\n    ```"} : Maybe<&2, String>}
+
+law indented_atx_and_setext_headings_end_section:
+  {Bool.and(String.eq(Maybe.default(&2, String, B.section("## A\nkeep\n  ## B\nsecret", "## A"), ""), "## A\nkeep"), String.eq(Maybe.default(&2, String, B.section("## A\nkeep\nNext\n====\nsecret", "## A"), ""), "## A\nkeep")) == True{} : Bool}
+
+law html_comment_and_todo_do_not_cut_section:
+  {Bool.and(String.eq(Maybe.default(&2, String, B.section("## A\nkeep\n<!--\n## B\n-->\nmore\n## C", "## A"), ""), "## A\nkeep\n<!--\n## B\n-->\nmore"), String.eq(Maybe.default(&2, String, B.section("## A\nkeep\n#TODO\nstill\n## C", "## A"), ""), "## A\nkeep\n#TODO\nstill")) == True{} : Bool}
+
+law html_pre_div_and_cdata_hide_inner_headings:
+  {Bool.and(String.contains(Maybe.default(&2, String, B.section("## A\n<pre>\n## B\ninside\n</pre>\n## C", "## A"), ""), "inside"), Bool.and(String.contains(Maybe.default(&2, String, B.section("## A\n<div>\n## B\nin-div\n</div>\n\n## C", "## A"), ""), "in-div"), String.contains(Maybe.default(&2, String, B.section("## A\n<![CDATA[\n## B\nin-cdata\n]]>\n## C", "## A"), ""), "in-cdata"))) == True{} : Bool}
+
+law bom_does_not_hide_first_heading:
+  {B.section("\u{FEFF}## A\nbody", "## A") == Some{"## A\nbody"} : Maybe<&2, String>}
+
+law unicode_sep_splits_heading_and_vt_is_refused:
+  {Bool.and(String.eq(Maybe.default(&2, String, B.section("## A\nkeep\u{2028}## B\nsecret", "## A"), ""), "## A\nkeep"), Maybe.is_none(&2, String, B.section("## A\nkeep\u{000B}## B\nsecret", "## A"))) == True{} : Bool}
+
+law chinese_markdown_section_is_extracted:
+  {B.section("# 標題\n\n## 審查規則\n\n- 規則一\n\n## 其他\n\n不顯示", "## 審查規則") == Some{"## 審查規則\n\n- 規則一\n"} : Maybe<&2, String>}
+
 
 
 
