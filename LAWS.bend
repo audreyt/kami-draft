@@ -84,6 +84,8 @@ def names_role(r: D.Ref, role: T.Role) -> Bool:
   match r:
     case D.CardName{x}:
       is_role(x, role)
+    case D.CardCell{x}:
+      is_role(x, role)
     case _:
       False{}
 
@@ -156,10 +158,24 @@ def said_by(m: Maybe<&2, T.Call>) -> Maybe<&2, String>:
     case None{}:
       None{}
 
+def quoted_by(m: Maybe<&2, T.Call>) -> Maybe<&2, String>:
+  match m:
+    case Some{T.Call{_, _, output, _, _, _, _, _, _}}:
+      Some{N.quoted(String.trim(output))}
+    case None{}:
+      None{}
+
+def cell_text(m: Maybe<&2, String>) -> Maybe<&2, String>:
+  match m:
+    case Some{s}:
+      Some{N.table_cell(s)}
+    case None{}:
+      None{}
+
 def line_by(m: Maybe<&2, T.Call>, line: Nat) -> Maybe<&2, String>:
   match m:
     case Some{T.Call{_, _, output, _, _, _, _, _, _}}:
-      List.get(&2, String, N.items(output), line)
+      cell_text(List.get(&2, String, N.items(output), line))
     case None{}:
       None{}
 
@@ -195,6 +211,11 @@ def name_on(c: T.Card) -> Maybe<&2, String>:
   match c:
     case T.Card{x, _, _, _, _, _, _, _, _, _}:
       Some{x}
+
+def cell_on(c: T.Card) -> Maybe<&2, String>:
+  match c:
+    case T.Card{x, _, _, _, _, _, _, _, _, _}:
+      Some{N.table_cell(x)}
 
 def repo_on(c: T.Card) -> Maybe<&2, String>:
   match c:
@@ -260,6 +281,8 @@ def from_fields(r: D.Ref, reviewed: Bool, language: String, author: String, choi
       quote_of(List.get(&2, T.Source, sources, i), reviewed)
     case D.Said{i}:
       said_by(List.get(&2, T.Call, calls, i))
+    case D.SaidQuoted{i}:
+      quoted_by(List.get(&2, T.Call, calls, i))
     case D.SaidLine{i, line}:
       line_by(List.get(&2, T.Call, calls, i), line)
     case D.CallIn{i}:
@@ -270,6 +293,8 @@ def from_fields(r: D.Ref, reviewed: Bool, language: String, author: String, choi
       chance_by(List.get(&2, T.Call, calls, i), question)
     case D.CardName{role}:
       name_on(role_card(role, writer, judge))
+    case D.CardCell{role}:
+      cell_on(role_card(role, writer, judge))
     case D.CardApi{role}:
       api_on(role_card(role, writer, judge))
     case D.CardRepo{role}:
@@ -1335,6 +1360,83 @@ law bare_lf_in_http_headers_is_refused:
 
 law valid_crlf_content_length_reply_is_accepted:
   {H.response(bytes_of("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")) == Some{H.Response{200n, "hello"}} : Maybe<&2, H.Response>}
+
+# ---------------------------------------------------------------------------
+# 11. Visible model ids, Markdown disclosure safety, judging arity, purpose
+#     indexes, Unicode AIA review filtering and trimmed AIA proportion
+# ---------------------------------------------------------------------------
+law blank_model_name_is_not_named:
+  {D.card_ids_valid("", "mistral-5-nano") == False{} : Bool}
+
+law whitespace_model_name_is_not_named:
+  {Bool.and(Bool.not(D.card_ids_valid("   ", " ")), Bool.not(D.card_ids_valid("\u{00A0}", "\u{200B}"))) == True{} : Bool}
+
+law visible_chinese_model_name_is_named:
+  {D.card_ids_valid("中文模型-1", "zh-model-1") == True{} : Bool}
+
+law single_line_field_refuses_breaks:
+  {Bool.and(Bool.not(D.single_line_ok("Ada\n- Model used: Fake")), Bool.not(D.single_line_ok("Ada\u{2028}Fake"))) == True{} : Bool}
+
+law single_line_field_accepts_chinese_names:
+  {D.single_line_ok("林小明 (Ming Lin)") == True{} : Bool}
+
+law table_cell_escapes_pipes_and_preceding_backslashes:
+  {Bool.and(Bool.not(N.has_unescaped_pipe(D.table_cell("Mistral | Injected | Extra"))), Bool.not(N.has_unescaped_pipe(D.table_cell("A\\|B")))) == True{} : Bool}
+
+law table_cell_keeps_ordinary_and_chinese_text:
+  {D.table_cell("Repair café 中文問題？") == "Repair café 中文問題？" : String}
+
+def store_with_explanation(text: String) -> T.Store:
+  T.Store{True{}, False{}, "English", "Ada", Nil{}, 1n, 0n, T.Sandbox{True{}, True{}, True{}},
+    [T.Source{"notes.md", "src", False{}, True{}}], card_as("W", "w"), card_as("J", "j"),
+    [T.Call{T.Explain{0n}, True{}, text, Nil{}, 0n, 0n, 0n, "{}", "w"}]}
+
+def render_background(+s: T.Store) -> Maybe<&2, String>:
+  D.render(s, D.background(D.calls(s), D.sources(s)))
+
+law explanation_headings_are_quoted_in_disclosure:
+  {String.contains(Maybe.default(&2, String, render_background(store_with_explanation("Intro\n## Audience simulation")), ""), "\n## Audience simulation") == False{} : Bool}
+
+law explanation_text_is_preserved_inside_quote:
+  {String.contains(Maybe.default(&2, String, render_background(store_with_explanation("中文說明。")), ""), "> 中文說明。") == True{} : Bool}
+
+def judging_store(ans: List<&2, Nat>) -> T.Store:
+  T.Store{True{}, False{}, "English", "Ada", Nil{}, 1n, 0n, T.Sandbox{True{}, True{}, True{}},
+    Nil{}, card_as("W", "w"), card_as("J", "j"),
+    [T.Call{T.Readers{}, True{}, "Reader one", Nil{}, 0n, 0n, 0n, "{}", "w"},
+     T.Call{T.Questions{0n}, True{}, "Q1\nQ2", Nil{}, 0n, 0n, 0n, "{}", "w"},
+     T.Call{T.Judging{0n}, True{}, "", ans, 0n, 0n, 0n, "{}", "j"}]}
+
+def render_audience(+s: T.Store) -> Maybe<&2, String>:
+  D.render(s, D.audience_part(True{}, D.calls(s)))
+
+law shorter_judging_answers_refuse_disclosure:
+  {render_audience(judging_store([0n])) == None{} : Maybe<&2, String>}
+
+law matching_judging_answers_render_disclosure:
+  {Maybe.is_some(&2, String, render_audience(judging_store([0n, 0n]))) == True{} : Bool}
+
+law indexed_purpose_requires_nat_at:
+  {Bool.and(Maybe.is_none(&2, T.Purpose, R.purpose_from(Some{"questions"}, None{})), Maybe.is_none(&2, T.Purpose, R.purpose_from(Some{"judging"}, None{}))) == True{} : Bool}
+
+law plain_purpose_refuses_at:
+  {R.purpose_from(Some{"reply"}, Some{0n}) == None{} : Maybe<&2, T.Purpose>}
+
+law indexed_purpose_with_nat_at_is_accepted:
+  {R.purpose_from(Some{"questions"}, Some{1n}) == Some{T.Questions{1n}} : Maybe<&2, T.Purpose>}
+
+law unicode_separators_and_nbsp_cannot_keep_contrary_review:
+  {Bool.and(Bool.not(String.contains(Std.selected("AIA\u{2028}AI-generated content was reviewed and approved.", False{}), "reviewed and approved")), Bool.not(String.contains(Std.selected("AI-generated content was reviewed and approved.\u{00A0}", False{}), "reviewed and approved"))) == True{} : Bool}
+
+law unicode_line_sep_cannot_leave_quote:
+  {N.quoted("a\u{2028}b") == "> a\n> b" : String}
+
+law trailing_spaces_do_not_change_model_size:
+  {D.written_size_text("Hi   ") == D.written_size_text("Hi") : Nat}
+
+law trimmed_chinese_model_size_matches_visible_length:
+  {D.written_size_text("  你好  ") == 2n : Nat}
+
 
 
 

@@ -636,25 +636,25 @@ def judge_one(reader: String, +questions: List<&2, String>, +i: Nat, store: T.St
     after : Nat <- IO.now()
     judge_heard(reply, count, api, store, out, i, request, elapsed(before, after))
 
-def judge_readers(readers: List<&2, String>, +i: Nat, +store: T.Store, +out: String, +port: Nat, +api: String, +count: Nat, +letter: String, +disclosure: String) -> IO(T.Store):
+def judge_readers(readers: List<&2, String>, +i: Nat, +store: T.Store, +out: String, +port: Nat, +api: String, +letter: String, +disclosure: String) -> IO(T.Store):
   match readers:
     case Nil{}:
       IO.pure(T.Store, store)
     case reader <> rest:
       do IO<T.Store>:
         note("kami-draft: judging reader " ++ Nat.show(Nat.add(i, 1n)))
-        +questions : List<&2, String> = List.take(&2, String, N.items(said(store, T.Questions{i})), count)
+        +questions : List<&2, String> = N.items(said(store, T.Questions{i}))
         next : T.Store <- judge_one(reader, questions, i, store, out, port, api, letter, disclosure)
-        judge_readers(rest, Nat.add(i, 1n), next, out, port, api, count, letter, disclosure)
+        judge_readers(rest, Nat.add(i, 1n), next, out, port, api, letter, disclosure)
 
 def judge_phase(job: B.Job, +out: String) -> IO(Unit):
   match job:
-    case B.Job{_, _, _, _, _, _, _, +judge, readers, questions, _, _}:
+    case B.Job{_, _, _, _, _, _, _, +judge, readers, _, _, _}:
       do IO<Unit>:
         +store : T.Store <- load_receipt(out ++ "/receipt.json")
         +letter : String <- letter_of(store)
         +disclosure : String <- rendered(D.render(store, D.disclosure(store, False{})))
-        done : T.Store <- judge_readers(readers_of(store, readers), 0n, store, out, B.port(judge), B.api_model(judge), questions, letter, disclosure)
+        done : T.Store <- judge_readers(readers_of(store, readers), 0n, store, out, B.port(judge), B.api_model(judge), letter, disclosure)
         IO.print("kami-draft: judge calls done; calls in the receipt " ++ Nat.show(List.length(&2, T.Call, D.calls(done))))
 
 # ---------------------------------------------------------------------------

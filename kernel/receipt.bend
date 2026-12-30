@@ -7,6 +7,7 @@ import ./jget.bend as G
 import ./probability.bend as Prob
 import ./types.bend as T
 import ./labels.bend as L
+import ./lines.bend as N
 
 # ---------------------------------------------------------------------------
 # Writing
@@ -108,18 +109,45 @@ def guard(ok: Bool) -> Maybe<&2, Unit>:
     case False{}:
       None{}
 
-def purpose_named(+kind: String, +at: Nat) -> Maybe<&2, T.Purpose>:
+def single_line_field(m: Maybe<&2, String>) -> Maybe<&2, String>:
+  match m:
+    case Some{+s}:
+      Bool.pick(Maybe<&2, String>, N.is_single_line(s), Some{s}, None{})
+    case None{}:
+      None{}
+
+def visible_line_field(m: Maybe<&2, String>) -> Maybe<&2, String>:
+  match m:
+    case Some{+s}:
+      Bool.pick(Maybe<&2, String>, Bool.and(N.is_single_line(s), N.has_visible(s)), Some{s}, None{})
+    case None{}:
+      None{}
+
+def purpose_indexed(+kind: String, +at: Nat) -> Maybe<&2, T.Purpose>:
+  Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "questions"), Some{T.Questions{at}},
+    Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "explain"), Some{T.Explain{at}},
+      Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "judging"), Some{T.Judging{at}}, None{})))
+
+def purpose_plain(+kind: String) -> Maybe<&2, T.Purpose>:
   Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "reply"), Some{T.Reply{}},
-    Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "readers"), Some{T.Readers{}},
-      Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "questions"), Some{T.Questions{at}},
-        Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "explain"), Some{T.Explain{at}},
-          Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "judging"), Some{T.Judging{at}}, None{})))))
+    Bool.pick(Maybe<&2, T.Purpose>, String.eq(kind, "readers"), Some{T.Readers{}}, None{}))
 
 def purpose_from(kind: Maybe<&2, String>, at: Maybe<&2, Nat>) -> Maybe<&2, T.Purpose>:
-  match kind:
-    case Some{k}:
-      purpose_named(k, Maybe.default(&2, Nat, at, 0n))
-    case None{}:
+  match kind at:
+    case Some{k} None{}:
+      purpose_plain(k)
+    case Some{k} Some{n}:
+      purpose_indexed(k, n)
+    case None{} _:
+      None{}
+
+def purpose_checked(has_at: Bool, kind: Maybe<&2, String>, at: Maybe<&2, Nat>) -> Maybe<&2, T.Purpose>:
+  match has_at at:
+    case False{} _:
+      purpose_from(kind, None{})
+    case True{} Some{n}:
+      purpose_from(kind, Some{n})
+    case True{} None{}:
       None{}
 
 def cons_of(-A: Data, m: Maybe<&2, A>, rest: Maybe<&2, List<&2, A>>) -> Maybe<&2, List<&2, A>>:
@@ -154,24 +182,24 @@ def probability(+x: J.Json) -> Maybe<&2, Nat>:
 def card(+x: J.Json) -> Maybe<&2, T.Card>:
   do Maybe<&2, T.Card>:
     ok : Unit <- guard(G.unique_object(x))
-    name : String <- G.text(G.get(x, "name"))
-    repo : String <- G.text(G.get(x, "repo"))
-    revision : String <- G.text(G.get(x, "revision"))
-    file : String <- G.text(G.get(x, "file"))
-    quantisation : String <- G.text(G.get(x, "quantisation"))
-    sha256 : String <- G.text(G.get(x, "sha256"))
-    engine : String <- G.text(G.get(x, "engine"))
-    commit : String <- G.text(G.get(x, "commit"))
-    machine : String <- G.text(G.get(x, "machine"))
-    api : String <- G.text(G.get(x, "api_model"))
+    name : String <- visible_line_field(G.text(G.get(x, "name")))
+    repo : String <- single_line_field(G.text(G.get(x, "repo")))
+    revision : String <- single_line_field(G.text(G.get(x, "revision")))
+    file : String <- single_line_field(G.text(G.get(x, "file")))
+    quantisation : String <- single_line_field(G.text(G.get(x, "quantisation")))
+    sha256 : String <- single_line_field(G.text(G.get(x, "sha256")))
+    engine : String <- single_line_field(G.text(G.get(x, "engine")))
+    commit : String <- single_line_field(G.text(G.get(x, "commit")))
+    machine : String <- single_line_field(G.text(G.get(x, "machine")))
+    api : String <- visible_line_field(G.text(G.get(x, "api_model")))
     return T.Card{name, repo, revision, file, quantisation, sha256, engine, commit, machine, api}
 
 def purpose_of(m: Maybe<&2, J.Json>) -> Maybe<&2, T.Purpose>:
   match m:
     case Some{+p}:
       do Maybe<&2, T.Purpose>:
-        ok : Unit <- guard(G.unique_object(p))
-        purpose_from(G.text(G.get(p, "kind")), G.nat(G.get(p, "at")))
+        ok : Unit <- guard(G.only(p, ["kind", "at"]))
+        purpose_checked(Maybe.is_some(&2, J.Json, G.get(p, "at")), G.text(G.get(p, "kind")), G.nat(G.get(p, "at")))
     case None{}:
       None{}
 
@@ -192,7 +220,7 @@ def call(+x: J.Json) -> Maybe<&2, T.Call>:
 def source(+x: J.Json) -> Maybe<&2, T.Source>:
   do Maybe<&2, T.Source>:
     ok : Unit <- guard(G.unique_object(x))
-    cite : String <- G.text(G.get(x, "cite"))
+    cite : String <- single_line_field(G.text(G.get(x, "cite")))
     body : String <- G.text(G.get(x, "text"))
     standard : Bool <- G.flag(G.get(x, "standard"))
     explain : Bool <- G.flag(G.get(x, "explain"))
@@ -201,8 +229,8 @@ def source(+x: J.Json) -> Maybe<&2, T.Source>:
 def choice(+x: J.Json) -> Maybe<&2, T.Choice>:
   do Maybe<&2, T.Choice>:
     ok : Unit <- guard(G.unique_object(x))
-    field : String <- G.text(G.get(x, "field"))
-    value : String <- G.text(G.get(x, "value"))
+    field : String <- single_line_field(G.text(G.get(x, "field")))
+    value : String <- single_line_field(G.text(G.get(x, "value")))
     return T.Choice{field, value}
 
 def sandbox(+x: J.Json) -> Maybe<&2, T.Sandbox>:
@@ -237,8 +265,8 @@ def read(+x: J.Json) -> Maybe<&2, T.Store>:
     ok : Unit <- guard(same_program(x))
     rehearsal : Bool <- G.flag(G.get(x, "rehearsal"))
     reviewed : Bool <- G.flag(G.get(x, "reviewed"))
-    language : String <- G.text(G.get(x, "language"))
-    author : String <- G.text(G.get(x, "author"))
+    language : String <- single_line_field(G.text(G.get(x, "language")))
+    author : String <- single_line_field(G.text(G.get(x, "author")))
     choices : List<&2, T.Choice> <- list_of(~T.Choice, ~choice, G.list(G.get(x, "choices")))
     messages : Nat <- G.nat(G.get(x, "messages"))
     drafts : Nat <- G.nat(G.get(x, "drafts"))

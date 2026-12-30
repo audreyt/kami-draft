@@ -128,10 +128,24 @@ def call_texts(m: Maybe<&2, T.Call>) -> {D.omap(~T.Call, ~String, ~D.said_text, 
     case None{}:
       {==}
 
-def call_lines(m: Maybe<&2, T.Call>, line: Nat) -> {D.line_of(m, line) == Law.line_by(m, line) : Maybe<&2, String>}:
+def call_quoted(m: Maybe<&2, T.Call>) -> {D.omap(~T.Call, ~String, ~D.said_quoted, m) == Law.quoted_by(m) : Maybe<&2, String>}:
   match m:
     case Some{T.Call{p, a, o, an, it, ot, ms, rq, sv}}:
       {==}
+    case None{}:
+      {==}
+
+def cell_mapped(m: Maybe<&2, String>) -> {D.omap(~String, ~String, ~N.table_cell, m) == Law.cell_text(m) : Maybe<&2, String>}:
+  match m:
+    case Some{s}:
+      {==}
+    case None{}:
+      {==}
+
+def call_lines(m: Maybe<&2, T.Call>, line: Nat) -> {D.line_of(m, line) == Law.line_by(m, line) : Maybe<&2, String>}:
+  match m:
+    case Some{T.Call{p, a, o, an, it, ot, ms, rq, sv}}:
+      cell_mapped(List.get(&2, String, N.items(o), line))
     case None{}:
       {==}
 
@@ -164,6 +178,11 @@ def call_chances(m: Maybe<&2, T.Call>, question: Nat) -> {D.chance_of(m, questio
       {==}
 
 def named_card(c: T.Card) -> {Some{D.card_name(c)} == Law.name_on(c) : Maybe<&2, String>}:
+  match c:
+    case T.Card{a, b, c2, d, e, f, g, h, i, j}:
+      {==}
+
+def cell_card(c: T.Card) -> {Some{N.table_cell(D.card_name(c))} == Law.cell_on(c) : Maybe<&2, String>}:
   match c:
     case T.Card{a, b, c2, d, e, f, g, h, i, j}:
       {==}
@@ -234,6 +253,8 @@ def Law.every_reference_reads_its_own_source(s, r):
           source_texts(List.get(&2, T.Source, sources, i), reviewed)
         case D.Said{i}:
           call_texts(List.get(&2, T.Call, calls, i))
+        case D.SaidQuoted{i}:
+          call_quoted(List.get(&2, T.Call, calls, i))
         case D.SaidLine{i, line}:
           call_lines(List.get(&2, T.Call, calls, i), line)
         case D.CallIn{i}:
@@ -248,6 +269,12 @@ def Law.every_reference_reads_its_own_source(s, r):
               named_card(writer)
             case T.Judge{}:
               named_card(judge)
+        case D.CardCell{role}:
+          match role:
+            case T.Writer{}:
+              cell_card(writer)
+            case T.Judge{}:
+              cell_card(judge)
         case D.CardApi{role}:
           match role:
             case T.Writer{}:
@@ -501,13 +528,13 @@ def role_same(r: T.Role) -> {Law.is_role(r, r) == True{} : Bool}:
     case T.Judge{}:
       {==}
 
-def named_here(+role: T.Role, +more: List<&2, D.Ref>) -> {Law.names(D.Fixed{Lab.Cell{}} <> D.CardName{role} <> more, role) == True{} : Bool}:
+def named_here(+role: T.Role, +more: List<&2, D.Ref>) -> {Law.names(D.Fixed{Lab.Cell{}} <> D.CardCell{role} <> more, role) == True{} : Bool}:
   %Equal.sym(Bool, Law.is_role(role, role), True{}, role_same(role)) : {Bool.or(_, Law.names(more, role)) == True{} : Bool}
   {==}
 
 def step_names(+purpose: T.Purpose, +accepted: Bool, +output: String, +answers: List<&2, Nat>, +input_tokens: Nat, +output_tokens: Nat, +millis: Nat, +request: String, +served: String, +i: Nat) -> {Law.names(D.step(T.Call{purpose, accepted, output, answers, input_tokens, output_tokens, millis, request, served}, i), D.role_of(purpose)) == True{} : Bool}:
-  names_right([D.Fixed{Lab.RowStart{}}, D.Index{1n+i}, D.Fixed{Lab.Cell{}}, D.Fixed{D.purpose_label(purpose)}], D.cat(D.rejected_mark(accepted), [D.Fixed{Lab.Cell{}}, D.CardName{D.role_of(purpose)}, D.Fixed{Lab.Cell{}}, D.CallIn{i}, D.Fixed{Lab.Cell{}}, D.CallOut{i}, D.Fixed{Lab.RowEnd{}}, D.Fixed{Lab.NewLine{}}]), D.role_of(purpose),
-    names_right(D.rejected_mark(accepted), [D.Fixed{Lab.Cell{}}, D.CardName{D.role_of(purpose)}, D.Fixed{Lab.Cell{}}, D.CallIn{i}, D.Fixed{Lab.Cell{}}, D.CallOut{i}, D.Fixed{Lab.RowEnd{}}, D.Fixed{Lab.NewLine{}}], D.role_of(purpose),
+  names_right([D.Fixed{Lab.RowStart{}}, D.Index{1n+i}, D.Fixed{Lab.Cell{}}, D.Fixed{D.purpose_label(purpose)}], D.cat(D.rejected_mark(accepted), [D.Fixed{Lab.Cell{}}, D.CardCell{D.role_of(purpose)}, D.Fixed{Lab.Cell{}}, D.CallIn{i}, D.Fixed{Lab.Cell{}}, D.CallOut{i}, D.Fixed{Lab.RowEnd{}}, D.Fixed{Lab.NewLine{}}]), D.role_of(purpose),
+    names_right(D.rejected_mark(accepted), [D.Fixed{Lab.Cell{}}, D.CardCell{D.role_of(purpose)}, D.Fixed{Lab.Cell{}}, D.CallIn{i}, D.Fixed{Lab.Cell{}}, D.CallOut{i}, D.Fixed{Lab.RowEnd{}}, D.Fixed{Lab.NewLine{}}], D.role_of(purpose),
       named_here(D.role_of(purpose), [D.Fixed{Lab.Cell{}}, D.CallIn{i}, D.Fixed{Lab.Cell{}}, D.CallOut{i}, D.Fixed{Lab.RowEnd{}}, D.Fixed{Lab.NewLine{}}])))
 
 def steps_names(before: List<&2, T.Call>, +purpose: T.Purpose, +accepted: Bool, +output: String, +answers: List<&2, Nat>, +input_tokens: Nat, +output_tokens: Nat, +millis: Nat, +request: String, +served: String, +after: List<&2, T.Call>, +i: Nat) -> {Law.names(D.steps(Law.with(T.Call, before, T.Call{purpose, accepted, output, answers, input_tokens, output_tokens, millis, request, served}, after), i), D.role_of(purpose)) == True{} : Bool}:
@@ -532,13 +559,15 @@ def disclosure_names(+s: T.Store, +audience: Bool, +role: T.Role, e: {Law.names(
   +t3 = D.cat(D.standard_sources(D.sources(s), 0n), t4)
   +t2 = D.cat(D.statement(s), t3)
   +t1 = D.cat(D.title(), t2)
+  +t0 = D.cat(D.rehearsal_mark(D.rehearsal(s)), t1)
+  names_right(D.meta_guard(s), t0, role,
   names_right(D.rehearsal_mark(D.rehearsal(s)), t1, role,
   names_right(D.title(), t2, role,
   names_right(D.statement(s), t3, role,
   names_right(D.standard_sources(D.sources(s), 0n), t4, role,
   names_right(D.fields(s), t5, role,
   names_right(D.models(made), t6, role,
-  names_left(D.steps_table(made), tail, role, e)))))))
+  names_left(D.steps_table(made), tail, role, e))))))))
 
 def Law.the_disclosure_names_every_model(rehearsal, reviewed, language, author, choices, messages, drafts, probe, sources, writer, judge, before, purpose, accepted, output, answers, input_tokens, output_tokens, millis, request, served, after, audience):
   +made = Law.with(T.Call, before, T.Call{purpose, accepted, output, answers, input_tokens, output_tokens, millis, request, served}, after)
@@ -1243,6 +1272,61 @@ def Law.bare_lf_in_http_headers_is_refused():
 
 def Law.valid_crlf_content_length_reply_is_accepted():
   {==}
+
+def Law.blank_model_name_is_not_named():
+  {==}
+
+def Law.whitespace_model_name_is_not_named():
+  {==}
+
+def Law.visible_chinese_model_name_is_named():
+  {==}
+
+def Law.single_line_field_refuses_breaks():
+  {==}
+
+def Law.single_line_field_accepts_chinese_names():
+  {==}
+
+def Law.table_cell_escapes_pipes_and_preceding_backslashes():
+  {==}
+
+def Law.table_cell_keeps_ordinary_and_chinese_text():
+  {==}
+
+def Law.explanation_headings_are_quoted_in_disclosure():
+  {==}
+
+def Law.explanation_text_is_preserved_inside_quote():
+  {==}
+
+def Law.shorter_judging_answers_refuse_disclosure():
+  {==}
+
+def Law.matching_judging_answers_render_disclosure():
+  {==}
+
+def Law.indexed_purpose_requires_nat_at():
+  {==}
+
+def Law.plain_purpose_refuses_at():
+  {==}
+
+def Law.indexed_purpose_with_nat_at_is_accepted():
+  {==}
+
+def Law.unicode_separators_and_nbsp_cannot_keep_contrary_review():
+  {==}
+
+def Law.unicode_line_sep_cannot_leave_quote():
+  {==}
+
+def Law.trailing_spaces_do_not_change_model_size():
+  {==}
+
+def Law.trimmed_chinese_model_size_matches_visible_length():
+  {==}
+
 
 
 

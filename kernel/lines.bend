@@ -167,6 +167,60 @@ def single_line_go(text: String, acc: String) -> String:
 def single_line(text: String) -> String:
   single_line_go(unix(text), "")
 
+type CellState is Data:
+  CellAt{slashes: Nat, acc: String}
+
+def flush_slashes(n: Nat, acc: String) -> String:
+  match n:
+    case 0n:
+      acc
+    case 1n+more:
+      flush_slashes(more, SCon{'\\', acc})
+
+def cell_step(is_slash: Bool, is_pipe: Bool, c: U32, +slashes: Nat, acc: String) -> CellState:
+  match is_slash is_pipe:
+    case True{} _:
+      CellAt{1n+slashes, acc}
+    case False{} True{}:
+      CellAt{0n, SCon{'|', flush_slashes(Nat.add(Nat.add(slashes, slashes), 1n), acc)}}
+    case False{} False{}:
+      CellAt{0n, SCon{Chr{c}, flush_slashes(slashes, acc)}}
+
+def cell_go(s: String, st: CellState) -> String:
+  match s st:
+    case SNil{} CellAt{slashes, acc}:
+      String.reverse(flush_slashes(slashes, acc))
+    case SCon{Chr{+c}, rest} CellAt{slashes, acc}:
+      cell_go(rest, cell_step(U32.is_eq(c, 92), U32.is_eq(c, 124), c, slashes, acc))
+
+# Escape '|' (and any run of '\' directly before it) for Markdown table cells.
+def table_cell(s: String) -> String:
+  cell_go(single_line(s), CellAt{0n, ""})
+
+type PipeScan is Data:
+  PipeAt{odd_slash: Bool, found: Bool}
+
+def pipe_scan_step(found: Bool, is_slash: Bool, is_pipe: Bool, odd_slash: Bool) -> PipeScan:
+  match found is_slash is_pipe odd_slash:
+    case True{} _ _ _:
+      PipeAt{False{}, True{}}
+    case False{} True{} _ _:
+      PipeAt{Bool.not(odd_slash), False{}}
+    case False{} False{} True{} False{}:
+      PipeAt{False{}, True{}}
+    case False{} False{} _ _:
+      PipeAt{False{}, False{}}
+
+def pipe_scan_go(s: String, st: PipeScan) -> Bool:
+  match s st:
+    case SNil{} PipeAt{_, found}:
+      found
+    case SCon{Chr{+c}, rest} PipeAt{odd_slash, found}:
+      pipe_scan_go(rest, pipe_scan_step(found, U32.is_eq(c, 92), U32.is_eq(c, 124), odd_slash))
+
+def has_unescaped_pipe(s: String) -> Bool:
+  pipe_scan_go(s, PipeAt{False{}, False{}})
+
 def quoted(text: String) -> String:
   String.join(prefixed(String.lines(String.trim(unix(text)))), L.text(L.NewLine{}))
 

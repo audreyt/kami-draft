@@ -22,7 +22,7 @@ def select_lines(lines: List<&2, String>, +omit: String) -> List<&2, String>:
     case Nil{}:
       Nil{}
     case +line <> rest:
-      keep(String.eq(String.trim(line), omit), line, select_lines(rest, omit))
+      keep(String.eq(N.trim_blank(line), omit), line, select_lines(rest, omit))
 
 def selected(text: String, reviewed: Bool) -> String:
   String.join(select_lines(String.lines(N.unix(text)), contrary(reviewed)), "\n")

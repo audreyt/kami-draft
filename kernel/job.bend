@@ -141,18 +141,32 @@ def server_checked(+server: List<&2, String>, at: String) -> Result<&2, &2, Stri
 def model_keys() -> List<&2, String>:
   ["name", "repo", "revision", "file", "quantisation", "engine", "commit", "machine", "api_model", "engine_dir", "binary", "binary_sha256", "weights_dir", "weights_files", "weights_sha256", "port", "server"]
 
+def single_line_text(m: Maybe<&2, String>) -> Maybe<&2, String>:
+  match m:
+    case Some{+s}:
+      Bool.pick(Maybe<&2, String>, N.is_single_line(s), Some{s}, None{})
+    case None{}:
+      None{}
+
+def visible_line_text(m: Maybe<&2, String>) -> Maybe<&2, String>:
+  match m:
+    case Some{+s}:
+      Bool.pick(Maybe<&2, String>, Bool.and(N.is_single_line(s), N.has_visible(s)), Some{s}, None{})
+    case None{}:
+      None{}
+
 def model(+x: J.Json, +at: String) -> Result<&2, &2, String, Model>:
   do Result<&2, &2, String, Model>:
     ok : Unit <- closed(G.only(x, model_keys()), at)
-    name : String <- want(String, G.text(G.get(x, "name")), at ++ ".name")
-    repo : String <- want(String, G.text(G.get(x, "repo")), at ++ ".repo")
-    revision : String <- want(String, G.text(G.get(x, "revision")), at ++ ".revision")
-    file : String <- want(String, G.text(G.get(x, "file")), at ++ ".file")
-    quantisation : String <- want(String, G.text(G.get(x, "quantisation")), at ++ ".quantisation")
-    engine : String <- want(String, G.text(G.get(x, "engine")), at ++ ".engine")
-    commit : String <- want(String, G.text(G.get(x, "commit")), at ++ ".commit")
-    machine : String <- want(String, G.text(G.get(x, "machine")), at ++ ".machine")
-    api_model : String <- want(String, G.text(G.get(x, "api_model")), at ++ ".api_model")
+    name : String <- want(String, visible_line_text(G.text(G.get(x, "name"))), at ++ ".name")
+    repo : String <- want(String, single_line_text(G.text(G.get(x, "repo"))), at ++ ".repo")
+    revision : String <- want(String, single_line_text(G.text(G.get(x, "revision"))), at ++ ".revision")
+    file : String <- want(String, single_line_text(G.text(G.get(x, "file"))), at ++ ".file")
+    quantisation : String <- want(String, single_line_text(G.text(G.get(x, "quantisation"))), at ++ ".quantisation")
+    engine : String <- want(String, single_line_text(G.text(G.get(x, "engine"))), at ++ ".engine")
+    commit : String <- want(String, single_line_text(G.text(G.get(x, "commit"))), at ++ ".commit")
+    machine : String <- want(String, single_line_text(G.text(G.get(x, "machine"))), at ++ ".machine")
+    api_model : String <- want(String, visible_line_text(G.text(G.get(x, "api_model"))), at ++ ".api_model")
     +engine_dir : String <- want(String, G.text(G.get(x, "engine_dir")), at ++ ".engine_dir")
     +binary : String <- want(String, G.text(G.get(x, "binary")), at ++ ".binary")
     binary_sha256 : String <- want(String, G.text(G.get(x, "binary_sha256")), at ++ ".binary_sha256")
@@ -168,8 +182,8 @@ def model(+x: J.Json, +at: String) -> Result<&2, &2, String, Model>:
 def source(+x: J.Json) -> Result<&2, &2, String, SourceRef>:
   do Result<&2, &2, String, SourceRef>:
     ok : Unit <- closed(G.only(x, ["file", "cite", "section", "standard", "explain"]), "sources")
-    file : String <- want(String, G.text(G.get(x, "file")), "sources.file")
-    cite : String <- want(String, G.text(G.get(x, "cite")), "sources.cite")
+    file : String <- want(String, single_line_text(G.text(G.get(x, "file"))), "sources.file")
+    cite : String <- want(String, single_line_text(G.text(G.get(x, "cite"))), "sources.cite")
     section : String <- want(String, G.optional_text(G.get(x, "section")), "sources.section")
     standard : Bool <- want(Bool, G.flag(G.get(x, "standard")), "sources.standard")
     explain : Bool <- want(Bool, G.flag(G.get(x, "explain")), "sources.explain")
@@ -206,7 +220,7 @@ def add_choice(c: Maybe<&2, T.Choice>, rest: Maybe<&2, List<&2, T.Choice>>) -> M
       None{}
 
 def choice(+x: J.Json) -> Maybe<&2, T.Choice>:
-  choice_from(G.text(G.get(x, "field")), G.text(G.get(x, "value")), G.only(x, ["field", "value"]))
+  choice_from(single_line_text(G.text(G.get(x, "field"))), single_line_text(G.text(G.get(x, "value"))), G.only(x, ["field", "value"]))
 
 def all_choices(values: List<&2, J.Json>) -> Maybe<&2, List<&2, T.Choice>>:
   match values:
@@ -239,10 +253,10 @@ def decode(+x: J.Json) -> Result<&2, &2, String, Job>:
   do Result<&2, &2, String, Job>:
     ok : Unit <- closed(G.only(x, job_keys()), "the job")
     invented : Bool <- want(Bool, G.flag(G.get(x, "invented")), "invented")
-    language : String <- want(String, G.text(G.get(x, "language")), "language")
-    author : String <- want(String, G.text(G.get(x, "author")), "author")
+    language : String <- want(String, single_line_text(G.text(G.get(x, "language"))), "language")
+    author : String <- want(String, single_line_text(G.text(G.get(x, "author"))), "author")
     choices : List<&2, T.Choice> <- want(List<&2, T.Choice>, choices_of(G.list(G.get(x, "choices"))), "choices")
-    thread : String <- want(String, G.text(G.get(x, "thread")), "thread")
+    thread : String <- want(String, single_line_text(G.text(G.get(x, "thread"))), "thread")
     sources : List<&2, SourceRef> <- sources_of(G.list(G.get(x, "sources")))
     writer_json : J.Json <- sub(G.get(x, "writer"), "writer")
     writer : Model <- model(writer_json, "writer")

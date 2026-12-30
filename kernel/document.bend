@@ -21,11 +21,13 @@ type Ref is Data:
   SourceCite{source: Nat}
   SourceQuote{source: Nat}
   Said{call: Nat}
+  SaidQuoted{call: Nat}
   SaidLine{call: Nat, line: Nat}
   CallIn{call: Nat}
   CallOut{call: Nat}
   Chance{call: Nat, question: Nat}
   CardName{role: T.Role}
+  CardCell{role: T.Role}
   CardApi{role: T.Role}
   CardRepo{role: T.Role}
   CardRevision{role: T.Role}
@@ -184,6 +186,9 @@ def answers(c: T.Call) -> List<&2, Nat>:
 def said_text(c: T.Call) -> String:
   String.trim(output(c))
 
+def said_quoted(c: T.Call) -> String:
+  N.quoted(said_text(c))
+
 def tokens_in(c: T.Call) -> String:
   match c:
     case T.Call{_, _, _, _, x, _, _, _, _}:
@@ -243,7 +248,7 @@ def line_of(m: Maybe<&2, T.Call>, line: Nat) -> Maybe<&2, String>:
     case None{}:
       None{}
     case Some{c}:
-      List.get(&2, String, N.items(output(c)), line)
+      omap(~String, ~String, ~N.table_cell, List.get(&2, String, N.items(output(c)), line))
 
 def chance_of(m: Maybe<&2, T.Call>, question: Nat) -> Maybe<&2, String>:
   match m:
@@ -276,6 +281,8 @@ def resolve(+s: T.Store, r: Ref) -> Maybe<&2, String>:
       source_quote(List.get(&2, T.Source, sources(s), i), reviewed(s))
     case Said{i}:
       omap(~T.Call, ~String, ~said_text, List.get(&2, T.Call, calls(s), i))
+    case SaidQuoted{i}:
+      omap(~T.Call, ~String, ~said_quoted, List.get(&2, T.Call, calls(s), i))
     case SaidLine{i, line}:
       line_of(List.get(&2, T.Call, calls(s), i), line)
     case CallIn{i}:
@@ -286,6 +293,8 @@ def resolve(+s: T.Store, r: Ref) -> Maybe<&2, String>:
       chance_of(List.get(&2, T.Call, calls(s), i), question)
     case CardName{role}:
       Some{card_name(card_of(s, role))}
+    case CardCell{role}:
+      Some{N.table_cell(card_name(card_of(s, role)))}
     case CardApi{role}:
       Some{card_api(card_of(s, role))}
     case CardRepo{role}:
@@ -419,10 +428,56 @@ def served_by(c: T.Call) -> String:
     case T.Call{_, _, _, _, _, _, _, _, x}:
       x
 
-# An accepted answer came from the model the card names; both ids are in the text.
+def single_line_ok(s: String) -> Bool:
+  N.is_single_line(s)
+
+def table_cell(s: String) -> String:
+  N.table_cell(s)
+
+def card_ids_valid(+name: String, +api: String) -> Bool:
+  Bool.and(Bool.and(N.is_single_line(name), N.has_visible(name)),
+    Bool.and(N.is_single_line(api), N.has_visible(api)))
+
+def card_fields_safe(c: T.Card) -> Bool:
+  match c:
+    case T.Card{name, repo, revision, file, quantisation, sha256, engine, commit, machine, api}:
+      Bool.and(card_ids_valid(name, api),
+        Bool.and(N.is_single_line(repo),
+          Bool.and(N.is_single_line(revision),
+            Bool.and(N.is_single_line(file),
+              Bool.and(N.is_single_line(quantisation),
+                Bool.and(N.is_single_line(sha256),
+                  Bool.and(N.is_single_line(engine),
+                    Bool.and(N.is_single_line(commit), N.is_single_line(machine)))))))))
+
+def choices_safe(list: List<&2, T.Choice>) -> Bool:
+  match list:
+    case Nil{}:
+      True{}
+    case T.Choice{f, v} <> rest:
+      Bool.and(Bool.and(N.is_single_line(f), N.is_single_line(v)), choices_safe(rest))
+
+def sources_safe(list: List<&2, T.Source>) -> Bool:
+  match list:
+    case Nil{}:
+      True{}
+    case T.Source{c, _, _, _} <> rest:
+      Bool.and(N.is_single_line(c), sources_safe(rest))
+
+def store_metadata_safe(+s: T.Store) -> Bool:
+  Bool.and(N.is_single_line(language(s)),
+    Bool.and(N.is_single_line(author(s)),
+      Bool.and(choices_safe(choices(s)),
+        Bool.and(sources_safe(sources(s)),
+          Bool.and(card_fields_safe(writer(s)), card_fields_safe(judge(s)))))))
+
+def meta_guard(+s: T.Store) -> List<&2, Ref>:
+  Bool.pick(List<&2, Ref>, store_metadata_safe(s), Nil{}, [Said{List.length(&2, T.Call, calls(s))}])
+
+# An accepted answer came from the model the card names; both ids are visible and in the text.
 def one_named(+s: T.Store, +c: T.Call, +text: String) -> Bool:
   +card = card_of(s, role_of(purpose(c)))
-  Bool.and(Bool.or(Bool.not(accepted(c)), String.eq(served_by(c), card_api(card))), Bool.and(String.contains(text, card_name(card)), String.contains(text, card_api(card))))
+  Bool.and(card_ids_valid(card_name(card), card_api(card)), Bool.and(Bool.or(Bool.not(accepted(c)), String.eq(served_by(c), card_api(card))), Bool.and(String.contains(text, card_name(card)), String.contains(text, card_api(card)))))
 
 def all_named(+s: T.Store, calls: List<&2, T.Call>, +text: String) -> Bool:
   match calls:
@@ -458,10 +513,13 @@ def pick_scale(no_ai: Bool, no_human: Bool, most: Bool, half: Bool) -> Scale:
 def scale(+ai: Nat, +human: Nat) -> Scale:
   pick_scale(Nat.is_eq(ai, 0n), Nat.is_eq(human, 0n), Nat.is_ge(Nat.mul(ai, 10n), Nat.mul(Nat.add(ai, human), 6n)), Nat.is_ge(Nat.mul(ai, 10n), Nat.mul(Nat.add(ai, human), 4n)))
 
+def written_size_text(text: String) -> Nat:
+  String.length(String.trim(text))
+
 def written_size(add: Bool, c: T.Call, rest: Nat) -> Nat:
   match add:
     case True{}:
-      Nat.add(String.length(output(c)), rest)
+      Nat.add(written_size_text(output(c)), rest)
     case False{}:
       rest
 
@@ -634,7 +692,7 @@ def rejected_mark(ok: Bool) -> List<&2, Ref>:
 def step(+c: T.Call, +i: Nat) -> List<&2, Ref>:
   cat([Fixed{L.RowStart{}}, Index{1n+i}, Fixed{L.Cell{}}, Fixed{purpose_label(purpose(c))}],
   cat(rejected_mark(accepted(c)),
-      [Fixed{L.Cell{}}, CardName{role_of(purpose(c))}, Fixed{L.Cell{}}, CallIn{i}, Fixed{L.Cell{}}, CallOut{i}, Fixed{L.RowEnd{}}, Fixed{L.NewLine{}}]))
+      [Fixed{L.Cell{}}, CardCell{role_of(purpose(c))}, Fixed{L.Cell{}}, CallIn{i}, Fixed{L.Cell{}}, CallOut{i}, Fixed{L.RowEnd{}}, Fixed{L.NewLine{}}]))
 
 def steps(calls: List<&2, T.Call>, +i: Nat) -> List<&2, Ref>:
   match calls:
@@ -680,21 +738,29 @@ def question_rows(answered: List<&2, Nat>, +readers_at: Nat, +reader: Nat, +ques
       cat([Fixed{L.RowStart{}}, SaidLine{readers_at, reader}, Fixed{L.Cell{}}, SaidLine{questions_at, q}, Fixed{L.Cell{}}, Chance{judging_at, q}, Fixed{L.RowEnd{}}, Fixed{L.NewLine{}}],
           question_rows(rest, readers_at, reader, questions_at, judging_at, 1n+q))
 
-# A reader whose judging call is missing makes the whole document fail.
-def reader_answers(m: Maybe<&2, T.Call>, +readers_at: Nat, +reader: Nat, +questions_at: Nat, +judging_at: Nat) -> List<&2, Ref>:
-  match m:
-    case None{}:
+def judging_arity_ok(questions: List<&2, String>, answered: List<&2, Nat>) -> Bool:
+  Nat.is_eq(List.length(&2, String, questions), List.length(&2, Nat, answered))
+
+# A reader whose judging call is missing or has fewer/more answers than
+# questions makes the whole document fail.
+def reader_answers(q_call: Maybe<&2, T.Call>, j_call: Maybe<&2, T.Call>, +readers_at: Nat, +reader: Nat, +questions_at: Nat, +judging_at: Nat) -> List<&2, Ref>:
+  match q_call j_call:
+    case Some{qc} Some{+jc}:
+      +ans = answers(jc)
+      Bool.pick(List<&2, Ref>, judging_arity_ok(N.items(output(qc)), ans),
+        question_rows(ans, readers_at, reader, questions_at, judging_at, 0n),
+        [Chance{judging_at, List.length(&2, Nat, ans)}])
+    case _ _:
       [Said{judging_at}]
-    case Some{c}:
-      question_rows(answers(c), readers_at, reader, questions_at, judging_at, 0n)
 
 def reader_block(present: Bool, +made: List<&2, T.Call>, +reader: Nat) -> List<&2, Ref>:
   match present:
     case False{}:
       Nil{}
     case True{}:
+      +questions_at = find(made, T.Questions{reader})
       +judging_at = find(made, T.Judging{reader})
-      reader_answers(List.get(&2, T.Call, made, judging_at), find(made, T.Readers{}), reader, find(made, T.Questions{reader}), judging_at)
+      reader_answers(List.get(&2, T.Call, made, questions_at), List.get(&2, T.Call, made, judging_at), find(made, T.Readers{}), reader, questions_at, judging_at)
 
 def reader_rows(+made: List<&2, T.Call>, fuel: Nat, +reader: Nat) -> List<&2, Ref>:
   match fuel:
@@ -714,7 +780,7 @@ def audience_part(on: Bool, +made: List<&2, T.Call>) -> List<&2, Ref>:
 def explanation(explain: Bool, +made: List<&2, T.Call>, +i: Nat) -> List<&2, Ref>:
   match explain:
     case True{}:
-      [Said{find(made, T.Explain{i})}, Fixed{L.NewLine{}}, Fixed{L.NewLine{}}]
+      [SaidQuoted{find(made, T.Explain{i})}, Fixed{L.NewLine{}}, Fixed{L.NewLine{}}]
     case False{}:
       Nil{}
 
@@ -739,6 +805,7 @@ def background(+made: List<&2, T.Call>, list: List<&2, T.Source>) -> List<&2, Re
 # `audience` False gives the text the judge reads, so it cannot read its own marks.
 def disclosure(+s: T.Store, audience: Bool) -> List<&2, Ref>:
   +made = calls(s)
+  cat(meta_guard(s),
   cat(rehearsal_mark(rehearsal(s)),
   cat(title(),
   cat(statement(s),
@@ -748,7 +815,7 @@ def disclosure(+s: T.Store, audience: Bool) -> List<&2, Ref>:
   cat(steps_table(made),
   cat(inputs(s),
   cat(audience_part(audience, made),
-      background(made, sources(s)))))))))))
+      background(made, sources(s))))))))))))
 
 def letter(+s: T.Store) -> List<&2, Ref>:
   cat(rehearsal_mark(rehearsal(s)), [Said{find(calls(s), T.Reply{})}, Fixed{L.NewLine{}}])

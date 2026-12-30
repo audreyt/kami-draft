@@ -46,8 +46,8 @@
     {
       "name": "the steps table names only the writer",
       "file": "kernel/document.bend",
-      "find": "[Fixed{L.Cell{}}, CardName{role_of(purpose(c))}, Fixed{L.Cell{}}, CallIn{i}",
-      "replace": "[Fixed{L.Cell{}}, CardName{T.Writer{}}, Fixed{L.Cell{}}, CallIn{i}"
+      "find": "[Fixed{L.Cell{}}, CardCell{role_of(purpose(c))}, Fixed{L.Cell{}}, CallIn{i}",
+      "replace": "[Fixed{L.Cell{}}, CardCell{T.Writer{}}, Fixed{L.Cell{}}, CallIn{i}"
     },
     {
       "name": "the statement forgets the judge",
@@ -552,6 +552,48 @@
       "file": "kernel/http.bend",
       "find": "    case False{} True{}:\n      LsBad{}",
       "replace": "    case False{} True{}:\n      LsNormal{\"\", String.reverse(cur) <> lines}"
+    },
+    {
+      "name": "blank model names pass card validation",
+      "file": "kernel/document.bend",
+      "find": "def card_ids_valid(+name: String, +api: String) -> Bool:\n  Bool.and(Bool.and(N.is_single_line(name), N.has_visible(name)),\n    Bool.and(N.is_single_line(api), N.has_visible(api)))",
+      "replace": "def card_ids_valid(+name: String, +api: String) -> Bool:\n  True{}"
+    },
+    {
+      "name": "table cell leaves pipe unescaped",
+      "file": "kernel/lines.bend",
+      "find": "def table_cell(s: String) -> String:\n  cell_go(single_line(s), CellAt{0n, \"\"})",
+      "replace": "def table_cell(s: String) -> String:\n  s"
+    },
+    {
+      "name": "explanation is inserted unquoted",
+      "file": "kernel/document.bend",
+      "find": "[SaidQuoted{find(made, T.Explain{i})}, Fixed{L.NewLine{}}, Fixed{L.NewLine{}}]",
+      "replace": "[Said{find(made, T.Explain{i})}, Fixed{L.NewLine{}}, Fixed{L.NewLine{}}]"
+    },
+    {
+      "name": "shorter judging answers are accepted",
+      "file": "kernel/document.bend",
+      "find": "def judging_arity_ok(questions: List<&2, String>, answered: List<&2, Nat>) -> Bool:\n  Nat.is_eq(List.length(&2, String, questions), List.length(&2, Nat, answered))",
+      "replace": "def judging_arity_ok(questions: List<&2, String>, answered: List<&2, Nat>) -> Bool:\n  True{}"
+    },
+    {
+      "name": "missing purpose at defaults to zero",
+      "file": "kernel/receipt.bend",
+      "find": "def purpose_from(kind: Maybe<&2, String>, at: Maybe<&2, Nat>) -> Maybe<&2, T.Purpose>:\n  match kind at:\n    case Some{k} None{}:\n      purpose_plain(k)\n    case Some{k} Some{n}:\n      purpose_indexed(k, n)\n    case None{} _:\n      None{}",
+      "replace": "def purpose_from(kind: Maybe<&2, String>, at: Maybe<&2, Nat>) -> Maybe<&2, T.Purpose>:\n  match kind:\n    case Some{+k}:\n      Bool.pick(Maybe<&2, T.Purpose>, Maybe.is_some(&2, T.Purpose, purpose_plain(k)), purpose_plain(k), purpose_indexed(k, Maybe.default(&2, Nat, at, 0n)))\n    case None{}:\n      None{}"
+    },
+    {
+      "name": "standard review check uses ascii trim only",
+      "file": "kernel/standard.bend",
+      "find": "keep(String.eq(N.trim_blank(line), omit), line, select_lines(rest, omit))",
+      "replace": "keep(String.eq(String.trim(line), omit), line, select_lines(rest, omit))"
+    },
+    {
+      "name": "written size counts untrimmed whitespace",
+      "file": "kernel/document.bend",
+      "find": "def written_size_text(text: String) -> Nat:\n  String.length(String.trim(text))",
+      "replace": "def written_size_text(text: String) -> Nat:\n  String.length(text)"
     }
   ]
 }
