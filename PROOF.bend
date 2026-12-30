@@ -1082,3 +1082,28 @@ def Law.a_notice_without_the_apache_text_fails():
 
 def Law.the_apache_text_and_notice_pass():
   {==}
+
+def Law.duplicate_object_keys_are_refused(v1, v2):
+  {==}
+
+def Law.distinct_object_keys_are_accepted(v1, v2):
+  {==}
+
+def Law.duplicate_job_key_is_refused():
+  {==}
+
+def Law.duplicate_thread_draft_key_is_refused():
+  {==}
+
+def Law.json_parse_refuses_duplicate_keys():
+  {==}
+
+def Law.json_parse_accepts_distinct_keys():
+  {==}
+
+def Law.non_terminal_low_surrogate_is_replaced():
+  {==}
+
+def Law.valid_surrogate_pair_is_decoded():
+  {==}
+

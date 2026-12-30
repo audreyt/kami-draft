@@ -1137,3 +1137,35 @@ law a_notice_without_the_apache_text_fails:
 
 law the_apache_text_and_notice_pass:
   {Dist.licensed(True{}, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30") == True{} : Bool}
+
+# ---------------------------------------------------------------------------
+# 7. JSON uniqueness and UTF-16 surrogate normalisation
+# ---------------------------------------------------------------------------
+law duplicate_object_keys_are_refused:
+  for +v1: J.Json
+  for +v2: J.Json
+  {G.no_duplicates(J.JField{"draft", v1, J.JField{"draft", v2, J.JEnd{}}}) == False{} : Bool}
+
+law distinct_object_keys_are_accepted:
+  for +v1: J.Json
+  for +v2: J.Json
+  {G.no_duplicates(J.JField{"from", v1, J.JField{"body", v2, J.JEnd{}}}) == True{} : Bool}
+
+law duplicate_job_key_is_refused:
+  {G.only(J.JObject{J.JField{"invented", J.JTruth{True{}}, J.JField{"invented", J.JTruth{False{}}, J.JEnd{}}}}, ["invented"]) == False{} : Bool}
+
+law duplicate_thread_draft_key_is_refused:
+  {M.message(J.JObject{J.JField{"from", J.JText{"a"}, J.JField{"body", J.JText{"b"}, J.JField{"draft", J.JTruth{False{}}, J.JField{"draft", J.JTruth{True{}}, J.JEnd{}}}}}}) == None{} : Maybe<&2, M.Message>}
+
+law json_parse_refuses_duplicate_keys:
+  {J.parse("{\"draft\":false,\"draft\":true}") == None{} : Maybe<&2, J.Json>}
+
+law json_parse_accepts_distinct_keys:
+  {J.parse("{\"from\":\"林小明\",\"draft\":false}") == Some{J.JObject{J.JField{"from", J.JText{"林小明"}, J.JField{"draft", J.JTruth{False{}}, J.JEnd{}}}}} : Maybe<&2, J.Json>}
+
+law non_terminal_low_surrogate_is_replaced:
+  {J.parse("\"\\uDC00a\"") == Some{J.JText{"\u{FFFD}a"}} : Maybe<&2, J.Json>}
+
+law valid_surrogate_pair_is_decoded:
+  {J.parse("\"\\uD83D\\uDE00\"") == Some{J.JText{"\u{1F600}"}} : Maybe<&2, J.Json>}
+

@@ -153,6 +153,7 @@ def probability(+x: J.Json) -> Maybe<&2, Nat>:
 
 def card(+x: J.Json) -> Maybe<&2, T.Card>:
   do Maybe<&2, T.Card>:
+    ok : Unit <- guard(G.unique_object(x))
     name : String <- G.text(G.get(x, "name"))
     repo : String <- G.text(G.get(x, "repo"))
     revision : String <- G.text(G.get(x, "revision"))
@@ -165,9 +166,19 @@ def card(+x: J.Json) -> Maybe<&2, T.Card>:
     api : String <- G.text(G.get(x, "api_model"))
     return T.Card{name, repo, revision, file, quantisation, sha256, engine, commit, machine, api}
 
+def purpose_of(m: Maybe<&2, J.Json>) -> Maybe<&2, T.Purpose>:
+  match m:
+    case Some{+p}:
+      do Maybe<&2, T.Purpose>:
+        ok : Unit <- guard(G.unique_object(p))
+        purpose_from(G.text(G.get(p, "kind")), G.nat(G.get(p, "at")))
+    case None{}:
+      None{}
+
 def call(+x: J.Json) -> Maybe<&2, T.Call>:
   do Maybe<&2, T.Call>:
-    purpose : T.Purpose <- purpose_from(G.text(G.at(G.get(x, "purpose"), "kind")), G.nat(G.at(G.get(x, "purpose"), "at")))
+    ok : Unit <- guard(G.unique_object(x))
+    purpose : T.Purpose <- purpose_of(G.get(x, "purpose"))
     accepted : Bool <- G.flag(G.get(x, "accepted"))
     output : String <- G.text(G.get(x, "output"))
     answers : List<&2, Nat> <- list_of(~Nat, ~probability, G.list(G.get(x, "answers")))
@@ -180,6 +191,7 @@ def call(+x: J.Json) -> Maybe<&2, T.Call>:
 
 def source(+x: J.Json) -> Maybe<&2, T.Source>:
   do Maybe<&2, T.Source>:
+    ok : Unit <- guard(G.unique_object(x))
     cite : String <- G.text(G.get(x, "cite"))
     body : String <- G.text(G.get(x, "text"))
     standard : Bool <- G.flag(G.get(x, "standard"))
@@ -188,12 +200,14 @@ def source(+x: J.Json) -> Maybe<&2, T.Source>:
 
 def choice(+x: J.Json) -> Maybe<&2, T.Choice>:
   do Maybe<&2, T.Choice>:
+    ok : Unit <- guard(G.unique_object(x))
     field : String <- G.text(G.get(x, "field"))
     value : String <- G.text(G.get(x, "value"))
     return T.Choice{field, value}
 
 def sandbox(+x: J.Json) -> Maybe<&2, T.Sandbox>:
   do Maybe<&2, T.Sandbox>:
+    ok : Unit <- guard(G.unique_object(x))
     a : Bool <- G.flag(G.get(x, "outside_denied"))
     b : Bool <- G.flag(G.get(x, "loopback_allowed"))
     c : Bool <- G.flag(G.get(x, "other_denied"))
@@ -219,6 +233,7 @@ def same_program(+x: J.Json) -> Bool:
 
 def read(+x: J.Json) -> Maybe<&2, T.Store>:
   do Maybe<&2, T.Store>:
+    uniq : Unit <- guard(G.unique_object(x))
     ok : Unit <- guard(same_program(x))
     rehearsal : Bool <- G.flag(G.get(x, "rehearsal"))
     reviewed : Bool <- G.flag(G.get(x, "reviewed"))

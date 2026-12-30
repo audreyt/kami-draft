@@ -173,25 +173,28 @@ def is_low(+c: U32) -> Bool:
 def whole(+c: U32) -> Char:
   Chr{Bool.pick(U32, Bool.or(is_high(c), is_low(c)), 65533, c)}
 
+def safe_char(+c: U32) -> Char:
+  Chr{Bool.pick(U32, is_low(c), 65533, c)}
+
 def pair_or(pair: Bool, +low: U32, +high: U32, text: String) -> String:
   match pair:
     case True{}:
       SCon{Chr{(65536 + (high - 55296) * 1024 + (low - 56320) : U32)}, text}
     case False{}:
-      SCon{whole(low), SCon{whole(high), text}}
+      SCon{safe_char(low), SCon{whole(high), text}}
 
 def push_on(high: Bool, +c: U32, +last: U32, rest: String) -> String:
   match high:
     case True{}:
       pair_or(is_low(c), c, last, rest)
     case False{}:
-      SCon{Chr{c}, SCon{Chr{last}, rest}}
+      SCon{safe_char(c), SCon{Chr{last}, rest}}
 
 # Put a character on text that has the last one first. A high half waits there for its low half.
 def push(text: String, +c: U32) -> String:
   match text:
     case SNil{}:
-      SCon{Chr{c}, ""}
+      SCon{safe_char(c), ""}
     case SCon{Chr{+last}, rest}:
       push_on(is_high(last), c, last, rest)
 
@@ -202,10 +205,17 @@ def finish(text: String) -> String:
     case SCon{Chr{+last}, rest}:
       String.reverse(SCon{whole(last), rest})
 
-def name_frame(stack: List<&2, Frame>, text: String) -> Parse:
+def has_key(fields: Json, +key: String) -> Bool:
+  match fields:
+    case JField{k, _, more}:
+      Bool.or(String.eq(k, key), has_key(more, key))
+    case _:
+      False{}
+
+def name_frame(stack: List<&2, Frame>, +text: String) -> Parse:
   match stack:
-    case InObject{before, _} <> rest:
-      At{Colon{}, InObject{before, text} <> rest, JNull{}}
+    case InObject{+before, _} <> rest:
+      Bool.pick(Parse, has_key(before, text), wrong(), At{Colon{}, InObject{before, text} <> rest, JNull{}})
     case _:
       wrong()
 

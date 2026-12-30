@@ -256,4 +256,6 @@ def main() -> IO(Unit):
     +failed : Nat = total(n1, total(n2, total(n3, total(n4, total(n5, total(n6, total(n7, total(n8, total(n9, total(n10, total(n11, total(n12, total(n13, total(n14, total(n15, total(n16, total(n17, total(n18, total(n19, total(n20, total(n21, total(n22, total(n23, n24)))))))))))))))))))))))
     good : Nat <- same(received_answers([0n, 1n, 999999n, 1000000n]), "0,1,999999,1000000,", "receipt integer millionths round trip")
     bad : Nat <- same(received_answers([0n, 1500000n]), "refused", "one bad probability rejects the receipt")
-    finish(total(failed, total(good, bad)))
+    dup_j : Nat <- same(job_of(J.parse(job_json(",\"invented\":false"))), "unparsed", "duplicate job json key refused")
+    dup_t : Nat <- same(thread_of(J.parse("{\"messages\":[{\"from\":\"a\",\"body\":\"x\",\"draft\":false,\"draft\":true}]}")), "unparsed", "duplicate thread json key refused")
+    finish(total(failed, total(good, total(bad, total(dup_j, dup_t)))))

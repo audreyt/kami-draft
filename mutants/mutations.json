@@ -432,6 +432,24 @@
       "file": "kernel/http.bend",
       "find": "    case 0n:\n      LastCR{out}",
       "replace": "    case 0n:\n      Finished{out}"
+    },
+    {
+      "name": "json parser accepts duplicate object keys",
+      "file": "lib/json.bend",
+      "find": "Bool.pick(Parse, has_key(before, text), wrong(), At{Colon{}, InObject{before, text} <> rest, JNull{}})",
+      "replace": "At{Colon{}, InObject{before, text} <> rest, JNull{}}"
+    },
+    {
+      "name": "jget only accepts duplicate object keys",
+      "file": "kernel/jget.bend",
+      "find": "Bool.and(no_duplicates(fields), keys_in(fields, allowed))",
+      "replace": "keys_in(fields, allowed)"
+    },
+    {
+      "name": "json parser keeps a non-terminal low surrogate",
+      "file": "lib/json.bend",
+      "find": "Chr{Bool.pick(U32, is_low(c), 65533, c)}",
+      "replace": "Chr{c}"
     }
   ]
 }

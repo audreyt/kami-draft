@@ -41,6 +41,29 @@ def member(list: List<&2, String>, +x: String) -> Bool:
     case y <> rest:
       Bool.or(String.eq(y, x), member(rest, x))
 
+def field_has(fields: J.Json, +key: String) -> Bool:
+  match fields:
+    case J.JField{k, _, more}:
+      Bool.or(String.eq(k, key), field_has(more, key))
+    case _:
+      False{}
+
+def no_duplicates(fields: J.Json) -> Bool:
+  match fields:
+    case J.JField{+k, _, +more}:
+      Bool.and(Bool.not(field_has(more, k)), no_duplicates(more))
+    case J.JEnd{}:
+      True{}
+    case _:
+      False{}
+
+def unique_object(x: J.Json) -> Bool:
+  match x:
+    case J.JObject{fields}:
+      no_duplicates(fields)
+    case _:
+      False{}
+
 def keys_in(fields: J.Json, +allowed: List<&2, String>) -> Bool:
   match fields:
     case J.JField{k, _, more}:
@@ -50,11 +73,11 @@ def keys_in(fields: J.Json, +allowed: List<&2, String>) -> Bool:
     case _:
       False{}
 
-# An object with no key outside `allowed`.
+# An object with no duplicate keys and no key outside `allowed`.
 def only(x: J.Json, allowed: List<&2, String>) -> Bool:
   match x:
-    case J.JObject{fields}:
-      keys_in(fields, allowed)
+    case J.JObject{+fields}:
+      Bool.and(no_duplicates(fields), keys_in(fields, allowed))
     case _:
       False{}
 
