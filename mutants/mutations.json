@@ -654,6 +654,24 @@
       "file": "kernel/job.bend",
       "find": "cut_clean(N.has_vt_or_ff(text), text, wanted)",
       "replace": "cut_clean(False{}, text, wanted)"
+    },
+    {
+      "name": "malformed mutant entry is silently dropped",
+      "file": "kernel/mutants.bend",
+      "find": "def cons_mutation(m: Maybe<&2, Mutation>, rest: Maybe<&2, List<&2, Mutation>>) -> Maybe<&2, List<&2, Mutation>>:\n  match m rest:\n    case Some{x} Some{xs}:\n      Some{x <> xs}\n    case _ _:\n      None{}",
+      "replace": "def cons_mutation(m: Maybe<&2, Mutation>, rest: Maybe<&2, List<&2, Mutation>>) -> Maybe<&2, List<&2, Mutation>>:\n  match m rest:\n    case Some{x} Some{xs}:\n      Some{x <> xs}\n    case None{} Some{xs}:\n      Some{xs}\n    case _ None{}:\n      None{}"
+    },
+    {
+      "name": "unsafe temp dir passes cleanup guard",
+      "file": "kernel/mutants.bend",
+      "find": "Bool.and(temp_prefix(dir),\n      Bool.and(Nat.is_gt(String.length(dir), 6n), no_parent(String.split(dir, '/'))))",
+      "replace": "True{}"
+    },
+    {
+      "name": "unsafe custom temp dir passes cleanup guard",
+      "file": "kernel/mutants.bend",
+      "find": "Bool.and(String.starts_with(dir, prefix),\n          safe_temp_suffix(String.drop(dir, String.length(prefix))))",
+      "replace": "True{}"
     }
   ]
 }

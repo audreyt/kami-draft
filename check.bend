@@ -17,9 +17,7 @@ import ./kernel/job.bend as Job
 import ./kernel/receipt.bend as R
 import ./kernel/types.bend as T
 import ./kernel/document.bend as D
-
-type Mutation is Data:
-  Mutation{name: String, file: String, find: String, replace: String}
+import ./kernel/mutants.bend as MCheck
 
 def shown(r: Result<&1, &1, U32 & String, U32 & (String & String)>) -> String:
   match r:
@@ -41,24 +39,55 @@ def passed(+out: String) -> Bool:
 def refusal(+out: String) -> Bool:
   Bool.and(Bool.not(passed(out)), Bool.or(String.contains(out, "PROOF.bend:"), String.contains(out, "LAWS.bend:")))
 
-def read_done(got: File & Result<&1, &1, U32 & String, String>) -> IO(String):
-  match got:
-    case (file, r):
-      do IO<String>:
-        File.close(file)
-        text : String <- IO.pass(String, r)
-        return text
-
-def read_opened(r: Result<&1, &1, U32 & String, File>) -> IO(String):
-  do IO<String>:
-    file : File <- IO.pass(File, r)
-    got : File & Result<&1, &1, U32 & String, String> <- File.read(file, 2000000)
-    read_done(got)
-
 def read(path: String) -> IO(String):
+  F.read(path)
+
+def temp_base(env: Result<&1, &1, U32 & String, String>) -> String:
+  match env:
+    case Done{v}:
+      v
+    case Fail{_}:
+      ""
+
+def make_temp_custom(ok: Bool, base: String) -> IO(String):
+  match ok:
+    case True{}:
+      do IO<String>:
+        out : String <- F.output("/usr/bin/mktemp", ["-d", MCheck.temp_template(base)])
+        return String.trim(out)
+    case False{}:
+      IO.die(String, 1, "check: refusing unsafe TMPDIR: " ++ base)
+
+def make_temp_branch(empty: Bool, +base: String) -> IO(String):
+  match empty:
+    case True{}:
+      do IO<String>:
+        out : String <- F.output("/usr/bin/mktemp", ["-d"])
+        return String.trim(out)
+    case False{}:
+      make_temp_custom(MCheck.safe_temp_root(base), base)
+
+def make_temp_in(+base: String) -> IO(String):
+  make_temp_branch(String.is_empty(base), base)
+
+def make_temp() -> IO(String):
   do IO<String>:
-    r : Result<&1, &1, U32 & String, File> <- File.open(path, "r")
-    read_opened(r)
+    env : Result<&1, &1, U32 & String, String> <- IO.get_env("TMPDIR")
+    make_temp_in(temp_base(env))
+
+def remove_temp_checked(ok: Bool, dir: String) -> IO(Unit):
+  match ok:
+    case True{}:
+      do IO<Unit>:
+        out : String <- F.output("/bin/rm", ["-rf", "--", dir])
+        return Unit{}
+    case False{}:
+      IO.die(Unit, 1, "check: refusing to remove non-temporary directory: " ++ dir)
+
+def remove_temp(+dir: String) -> IO(Unit):
+  do IO<Unit>:
+    env : Result<&1, &1, U32 & String, String> <- IO.get_env("TMPDIR")
+    remove_temp_checked(MCheck.safe_temp_dir_in(temp_base(env), dir), dir)
 
 def write_done(got: File & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
   match got:
@@ -115,9 +144,9 @@ def verdict_of(typed: Bool, refused: Bool) -> String:
     case True{} False{}:
       "ACCEPTED (no law refuses it)"
 
-def judge_mutant(+tmp: String, +m: Mutation, found: Nat) -> IO(Nat):
+def judge_mutant(+tmp: String, +m: MCheck.Mutation, found: Nat) -> IO(Nat):
   match m found:
-    case Mutation{+name, file, find, replace} 1n:
+    case MCheck.Mutation{+name, file, find, replace} 1n:
       do IO<Nat>:
         +path : String = tmp ++ "/tree/" ++ file
         before : String <- read(path)
@@ -128,54 +157,32 @@ def judge_mutant(+tmp: String, +m: Mutation, found: Nat) -> IO(Nat):
         +refused : Bool = refusal(proofs)
         IO.print(verdict_of(ok, refused) ++ " " ++ name)
         return Bool.pick(Nat, Bool.and(ok, refused), 0n, 1n)
-    case Mutation{name, _, _, _} _:
+    case MCheck.Mutation{name, _, _, _} _:
       do IO<Nat>:
         IO.print("BROKEN   (its text is not found exactly once) " ++ name)
         return 1n
 
-def with_copy(tmp: String, +m: Mutation) -> IO(Nat):
+def with_copy(+dir: String, +m: MCheck.Mutation) -> IO(Nat):
   match m:
-    case Mutation{name, +file, +find, replace}:
+    case MCheck.Mutation{name, +file, +find, replace}:
       do IO<Nat>:
-        +dir : String = String.trim(tmp)
-        copied : String <- run("cp", ["-R", ".", dir ++ "/tree"])
+        copied : String <- F.output("/bin/cp", ["-R", ".", dir ++ "/tree"])
         before : String <- read(dir ++ "/tree/" ++ file)
-        failed : Nat <- judge_mutant(dir, Mutation{name, file, find, replace}, occurrences(before, find))
-        gone : String <- run("rm", ["-rf", dir])
+        failed : Nat <- judge_mutant(dir, MCheck.Mutation{name, file, find, replace}, occurrences(before, find))
+        remove_temp(dir)
         return failed
 
-def mutants(list: List<&2, Mutation>) -> IO(Nat):
+def mutants(list: List<&2, MCheck.Mutation>) -> IO(Nat):
   match list:
     case Nil{}:
       do IO<Nat>:
         return 0n
     case +m <> rest:
       do IO<Nat>:
-        tmp : String <- run("mktemp", ["-d"])
-        one_failed : Nat <- with_copy(tmp, m)
+        dir : String <- make_temp()
+        one_failed : Nat <- with_copy(dir, m)
         others : Nat <- mutants(rest)
         return Nat.add(one_failed, others)
-
-def mutation_from(name: Maybe<&2, String>, file: Maybe<&2, String>, find: Maybe<&2, String>, replace: Maybe<&2, String>) -> List<&2, Mutation>:
-  match name file find replace:
-    case Some{n} Some{f} Some{a} Some{b}:
-      [Mutation{n, f, a, b}]
-    case _ _ _ _:
-      Nil{}
-
-def mutations_of(values: List<&2, J.Json>) -> List<&2, Mutation>:
-  match values:
-    case Nil{}:
-      Nil{}
-    case +v <> rest:
-      List.append(&2, Mutation, mutation_from(G.text(G.get(v, "name")), G.text(G.get(v, "file")), G.text(G.get(v, "find")), G.text(G.get(v, "replace"))), mutations_of(rest))
-
-def listed(m: Maybe<&2, J.Json>) -> List<&2, Mutation>:
-  match m:
-    case Some{x}:
-      mutations_of(Maybe.default(&2, List<&2, J.Json>, G.list(G.get(x, "mutations")), Nil{}))
-    case None{}:
-      Nil{}
 
 # Check the actual shipped copies, including the source section after extraction.
 def fixture_matches(job: Maybe<&2, J.Json>, receipt: Maybe<&2, T.Store>, standard: String, notes: Maybe<&2, String>) -> Bool:
@@ -193,7 +200,7 @@ def distribution() -> IO(Bool):
     standard : String <- read("example/sources/standard.md")
     notes : String <- read("example/sources/how-replies-are-made.md")
     +notice : String <- read("THIRD_PARTY.md")
-    sum : String <- F.output("openssl", ["dgst", "-sha256", "-r", "LICENSES/Apache-2.0.txt"])
+    sum : String <- F.output("/usr/bin/openssl", ["dgst", "-sha256", "-r", "LICENSES/Apache-2.0.txt"])
     +attributed : Bool = Bool.and(String.contains(notice, "aiattribution/aiattribution.github.io/blob/ef98db15e90a393bc65b8fee0f065bc80e5dd15c/src/lib/common/constants.ts"), String.contains(notice, "LICENSES/Apache-2.0.txt"))
     return Bool.and(Dist.licensed(attributed, String.take(sum, 64n)), fixture_matches(J.parse(job), R.decode(receipt), standard, Job.section(notes, "## Checked rules")))
 
@@ -226,13 +233,13 @@ def replay_in(+dir: String) -> IO(Bool):
     replayed : String <- run(dir ++ "/kami-draft", ["replay", "example/receipt.json", dir ++ "/out"])
     verified : String <- run(dir ++ "/kami-draft", ["verify", dir ++ "/out"])
     identity : Bool <- file_identity(dir)
-    gone : String <- run("rm", ["-rf", dir])
+    remove_temp(dir)
     return Bool.and(identity, String.contains(verified, "verify OK"))
 
 def shipped_example() -> IO(Bool):
   do IO<Bool>:
-    tmp : String <- run("mktemp", ["-d"])
-    replay_in(String.trim(tmp))
+    dir : String <- make_temp()
+    replay_in(dir)
 
 # `second` names the b2r step that passed or was skipped; "" means it failed.
 def finish(proofs: Bool, cases: Bool, example: Bool, failed: Bool, broken: Nat, +total: Nat, second: String) -> IO(Unit):
@@ -284,10 +291,9 @@ def receipts(dest: Result<&1, &1, U32 & String, String>) -> IO(String):
         all_units(dir)
     case Fail{_}:
       do IO<String>:
-        tmp : String <- F.output("mktemp", ["-d"])
-        +dir : String = String.trim(tmp)
+        +dir : String <- make_temp()
         verdict : String <- all_units(dir)
-        gone : String <- F.output("rm", ["-rf", dir])
+        remove_temp(dir)
         return verdict
 
 def second_check(found: Bool) -> IO(String):
@@ -300,6 +306,18 @@ def second_check(found: Bool) -> IO(String):
       do IO<String>:
         IO.print("skipped  b2r verify: b2r (bend2rattle) is not installed")
         return "no b2r units (not installed)"
+
+def run_mutants_manifest(m: Maybe<&2, List<&2, MCheck.Mutation>>, proofs_ok: Bool, cases_ok: Bool, example_ok: Bool, +second: String) -> IO(Unit):
+  match m:
+    case Some{+list}:
+      do IO<Unit>:
+        broken : Nat <- mutants(list)
+        finish(proofs_ok, cases_ok, example_ok, String.is_empty(second), broken, List.length(&2, MCheck.Mutation, list), second)
+    case None{}:
+      do IO<Unit>:
+        IO.print("FAILED   mutants/mutations.json (malformed or empty)")
+        IO.print("NOT VERIFIED")
+        IO.exit(1)
 
 def verify() -> IO(Unit):
   do IO<Unit>:
@@ -318,9 +336,7 @@ def verify() -> IO(Unit):
     units : String <- second_check(Bool.not(String.starts_with(version, "cannot run")))
     +second : String = units
     text : String <- read("mutants/mutations.json")
-    +list : List<&2, Mutation> = listed(J.parse(text))
-    broken : Nat <- mutants(list)
-    finish(proofs_ok, cases_ok, Bool.and(packaged, example_ok), String.is_empty(second), broken, List.length(&2, Mutation, list), second)
+    run_mutants_manifest(MCheck.decode_manifest(J.parse(text)), proofs_ok, cases_ok, Bool.and(packaged, example_ok), second)
 
 def finish_code(ok: Bool) -> IO(Unit):
   match ok:
@@ -340,12 +356,11 @@ def relaunched(+out: String, gone: String) -> IO(Unit):
 # So the script compiles itself and runs the binary.
 def build_and_run(script: String) -> IO(Unit):
   do IO<Unit>:
-    tmp : String <- run("mktemp", ["-d"])
-    +dir : String = String.trim(tmp)
+    +dir : String <- make_temp()
     built : String <- run("bend", [script, "-o", dir ++ "/check"])
     out : String <- run(dir ++ "/check", [])
-    gone : String <- run("rm", ["-rf", dir])
-    relaunched(out, built ++ gone)
+    remove_temp(dir)
+    relaunched(out, built)
 
 def pick(interpreted: Bool, script: String) -> IO(Unit):
   match interpreted:

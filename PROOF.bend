@@ -1397,9 +1397,26 @@ def Law.unicode_sep_splits_heading_and_vt_is_refused():
 def Law.chinese_markdown_section_is_extracted():
   {==}
 
+def Law.malformed_mutant_entry_fails_decode():
+  {==}
 
+def Law.mixed_valid_and_malformed_mutants_fail_decode():
+  {==}
 
+def Law.empty_mutant_manifest_fails_decode():
+  {==}
 
+def Law.valid_mutant_manifest_decodes():
+  {==}
 
+def Law.unsafe_temp_dir_is_refused():
+  {==}
 
+def Law.safe_temp_dir_is_accepted():
+  {==}
 
+def Law.unsafe_custom_temp_dir_is_refused():
+  {==}
+
+def Law.safe_custom_temp_dir_is_accepted():
+  {==}

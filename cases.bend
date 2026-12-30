@@ -11,7 +11,9 @@ import ./kernel/answers.bend as A
 import ./kernel/http.bend as H
 import ./kernel/receipt.bend as R
 import ./kernel/prompts.bend as P
+import ./kernel/mutants.bend as MCheck
 import ./lib/json.bend as J
+import ./lib/utf8.bend as U
 
 def nats(values: List<&2, Nat>) -> String:
   match values:
@@ -216,10 +218,17 @@ def who_above(pid: Nat) -> String:
 def total(a: Nat, b: Nat) -> Nat:
   Nat.add(a, b)
 
+def is_invalid_utf8(x: U.FileText) -> Bool:
+  match x:
+    case U.InvalidUtf8{}:
+      True{}
+    case _:
+      False{}
+
 def finish(+failed: Nat) -> IO(Unit):
   match failed:
     case 0n:
-      IO.print("ALL CASES PASS (26)")
+      IO.print("ALL CASES PASS (36)")
     case 1n+_:
       do IO<Unit>:
         IO.print(Nat.show(failed) ++ " CASES FAIL")
@@ -258,4 +267,12 @@ def main() -> IO(Unit):
     bad : Nat <- same(received_answers([0n, 1500000n]), "refused", "one bad probability rejects the receipt")
     dup_j : Nat <- same(job_of(J.parse(job_json(",\"invented\":false"))), "unparsed", "duplicate job json key refused")
     dup_t : Nat <- same(thread_of(J.parse("{\"messages\":[{\"from\":\"a\",\"body\":\"x\",\"draft\":false,\"draft\":true}]}")), "unparsed", "duplicate thread json key refused")
-    finish(total(failed, total(good, total(bad, total(dup_j, dup_t)))))
+    zh_sec : Nat <- same(opt_text(B.section("\u{FEFF}## 規則\n\n~~~\n## 假標題\n~~~\n保留\n  ## 下一節\n略過\n", "## 規則")), "## 規則\n\n~~~\n## 假標題\n~~~\n保留", "chinese bom tilde and indented heading section")
+    http_bad : Nat <- same(response_text(H.response(ascii("HTTP/1.1 200 OK\r\nContent-Length: 4:99\r\n\r\ngoneTRAIL"))), "none", "malformed content-length refused")
+    http_ext : Nat <- same(response_text(H.response(ascii("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2;x\nHI\r\nNO\r\n0\r\n\r\n"))), "none", "bare lf in chunk extension refused")
+    http_big : Nat <- same(response_text(H.response(ascii("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1000000000000\r\n0\r\n\r\n"))), "none", "oversized chunk header refused without crash")
+    usage_fl : Nat <- same(chat_of(J.parse("{\"model\":\"m-1\",\"choices\":[{\"message\":{\"content\":\"你好\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":11.0,\"completion_tokens\":2.2e1}}")), "你好 m-1 11 22 stop", "integral float usage and chinese content")
+    expl_q : Nat <- has(shown, "> These are notes.", "background explanation is quoted")
+    mut_bad : Nat <- check(Maybe.is_none(&2, List<&2, MCheck.Mutation>, MCheck.decode_manifest(J.parse("{\"format\":\"v1\",\"mutations\":[{\"name\":\"x\"}]}"))), "malformed mutant manifest refused", "accepted")
+    utf8_bad : Nat <- check(is_invalid_utf8(U.decode_file([255], 10)), "invalid utf8 refused", "accepted")
+    finish(total(failed, total(good, total(bad, total(dup_j, total(dup_t, total(zh_sec, total(http_bad, total(http_ext, total(http_big, total(usage_fl, total(expl_q, total(mut_bad, utf8_bad)))))))))))))

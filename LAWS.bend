@@ -25,6 +25,7 @@ import ./kernel/job.bend as B
 import ./kernel/lines.bend as N
 import ./kernel/standard.bend as Std
 import ./kernel/distribution.bend as Dist
+import ./kernel/mutants.bend as MCheck
 import ./lib/json.bend as J
 import ./lib/utf8.bend as U
 
@@ -1513,9 +1514,29 @@ law unicode_sep_splits_heading_and_vt_is_refused:
 law chinese_markdown_section_is_extracted:
   {B.section("# 標題\n\n## 審查規則\n\n- 規則一\n\n## 其他\n\n不顯示", "## 審查規則") == Some{"## 審查規則\n\n- 規則一\n"} : Maybe<&2, String>}
 
+# ---------------------------------------------------------------------------
+# 14. Strict mutant manifest decoding and safe temporary cleanup
+# ---------------------------------------------------------------------------
+law malformed_mutant_entry_fails_decode:
+  {MCheck.decode_mutations([J.JObject{J.JEnd{}}]) == None{} : Maybe<&2, List<&2, MCheck.Mutation>>}
 
+law mixed_valid_and_malformed_mutants_fail_decode:
+  {MCheck.decode_manifest(J.parse("{\"format\":\"kami-draft-mutants-v1\",\"mutations\":[{\"name\":\"ok\",\"file\":\"a.bend\",\"find\":\"x\",\"replace\":\"y\"},{\"name\":\"bad\"}]}")) == None{} : Maybe<&2, List<&2, MCheck.Mutation>>}
 
+law empty_mutant_manifest_fails_decode:
+  {MCheck.decode_manifest(J.parse("{\"format\":\"kami-draft-mutants-v1\",\"mutations\":[]}")) == None{} : Maybe<&2, List<&2, MCheck.Mutation>>}
 
+law valid_mutant_manifest_decodes:
+  {MCheck.decode_manifest(J.parse("{\"format\":\"kami-draft-mutants-v1\",\"mutations\":[{\"name\":\"ok\",\"file\":\"a.bend\",\"find\":\"x\",\"replace\":\"y\"}]}")) == Some{[MCheck.Mutation{"ok", "a.bend", "x", "y"}]} : Maybe<&2, List<&2, MCheck.Mutation>>}
 
+law unsafe_temp_dir_is_refused:
+  {Bool.and(Bool.not(MCheck.safe_temp_dir("")), Bool.and(Bool.not(MCheck.safe_temp_dir("/")), Bool.and(Bool.not(MCheck.safe_temp_dir("/tmp/")), Bool.not(MCheck.safe_temp_dir("/tmp/../etc"))))) == True{} : Bool}
 
+law safe_temp_dir_is_accepted:
+  {Bool.and(MCheck.safe_temp_dir("/tmp/tmp.abc123"), MCheck.safe_temp_dir("/var/folders/aa/bb/T/tmp.123")) == True{} : Bool}
 
+law unsafe_custom_temp_dir_is_refused:
+  {Bool.and(Bool.not(MCheck.safe_temp_dir_in("/home/user/tmp", "/home/user/tmp")), Bool.and(Bool.not(MCheck.safe_temp_dir_in("/", "/kami-check.123456")), Bool.not(MCheck.safe_temp_dir_in("/home/user/tmp", "/home/user/tmp/kami-check.a/b")))) == True{} : Bool}
+
+law safe_custom_temp_dir_is_accepted:
+  {MCheck.safe_temp_dir_in("/home/user/tmp/", "/home/user/tmp/kami-check.Ab12Cd34Ef") == True{} : Bool}
